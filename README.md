@@ -1,4 +1,4 @@
-# T3 Code and Codex CLI for Windows 7
+# Codex + T3 Code Desktop: An All-in-One Port for Windows 7 SP1 x64
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [日本語](README.ja.md)
 
