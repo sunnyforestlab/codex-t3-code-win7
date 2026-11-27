@@ -4,7 +4,7 @@
 
 This community port brings the **T3 Code 0.1.10 desktop app and Codex CLI 0.171.0 backend** to **Windows 7 SP1 x64**. In T3's Model configuration panel, you can add a model provider, select a model, and ask Codex to run commands and edit project files in the sandbox. The desktop app's local proxy supports two streaming interfaces. It can forward Responses requests directly or translate them to Chat Completions and convert the replies and tool calls back to the format Codex uses.
 
-**Native Codex sandbox on Windows 7 SP1 x64.** The classic elevated mode (`elevated`) passed all 8 targeted checks on a Windows 7 SP1 x64 virtual machine. Codex used a dedicated restricted account to write inside the workspace and was blocked from writing to a test directory outside it. The checks also covered Chinese input in the interactive terminal, network policy, child process cleanup after cancellation or timeout, and sandbox installation, removal, and reinstallation. The historical r05 candidate used the same sandbox runtime files as the tested build, so those results also apply to r05.
+**To our knowledge, this is the earliest documented port to pass runtime validation of Codex’s classic elevated sandbox (`elevated`) on Windows 7 SP1 x64.** All eight targeted checks passed in a virtual machine. Codex used a dedicated restricted account to write inside the workspace and was blocked from writing to a test directory outside it. The checks also covered Chinese input in the interactive terminal, network policy, child process cleanup after cancellation or timeout, and sandbox installation, removal, and reinstallation. The historical r05 candidate used the same sandbox runtime files as the tested build, so those results also apply to r05.
 
 ## Changes in this port
 
