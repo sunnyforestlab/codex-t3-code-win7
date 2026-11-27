@@ -1,0 +1,15 @@
+{
+  "version": "0.4.3",
+  "commit": "3e1ab962d5262dd76159870c6dc0724927ca6a9d",
+  "archiveUrl": "https://codeload.github.com/rprichard/winpty/zip/3e1ab962d5262dd76159870c6dc0724927ca6a9d",
+  "archiveSha256": "e5cdcd7a87eadf23d3f426c9654dbb295b7fb8703e1b70b17b453f1d1da52949",
+  "patchedSecurityLfSha256": "b0cac98058cafae2f00ed676d3dc2a8a376405f03b66c1baf59185f19fed5bd3",
+  "patchedAgentLfSha256": {
+    "src/include/winpty.h": "bfdb2b9bf09138fd5bd78c555a162c9bc1b7c31bace52f126e00e6587bd0fbd3",
+    "src/libwinpty/WinptyInternal.h": "27ff97664c8c58e9d1bae6f0b3a45e911430c434126d212a9a0ed5f6ea28dfab",
+    "src/libwinpty/winpty.cc": "e1f1ab114637729cf81b19de10b28e6a13f31ed80198408c2e0dfa1dcfb52a6b",
+    "src/agent/Agent.cc": "a3e64444b9f565b5a5206a7dff84e7a0724e9183f7fd19a945328051f5105148",
+    "src/agent/Agent.h": "f973f7fd961400ab6d2f46b11152a394dd477c91b08b9a223f9c777bc4a010bc",
+    "src/shared/AgentMsg.h": "76542f8353c925cf9708586fcd1af60903e7294e99556851a94c79c5190de98a"
+  }
+}

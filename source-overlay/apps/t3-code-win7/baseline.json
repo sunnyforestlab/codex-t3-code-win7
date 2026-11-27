@@ -1,0 +1,10 @@
+{
+  "upstreamRepository": "https://github.com/pingdotgg/t3code.git",
+  "upstreamTag": "v0.1.10",
+  "upstreamCommit": "7d32075e3757ded707914e2450c3e392a9665765",
+  "installerSha256": "65b009c28ca73586409bb81a15d2987681e456d1a695fb2575a1fda77d1c1ff3",
+  "win7Chromium": {
+    "version": "160.0.8166.0",
+    "archiveSha256": "7149c9eadf70ca8989f377750defaa0d6cf607ffec71f345fd9ecbc52f3a8dcd"
+  }
+}

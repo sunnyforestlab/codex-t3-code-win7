@@ -1,0 +1,8 @@
+[package]
+name = "codex-win7-probe"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# 独立于 Codex workspace，先区分标准库/工具链故障与 Codex 第三方依赖故障。
+[workspace]

@@ -1,0 +1,14 @@
+{
+  "files": [
+    "codex.exe",
+    "codex-app-server.exe",
+    "codex-code-mode-host.exe",
+    "codex-exec-server.exe",
+    "codex-command-runner.exe",
+    "codex-windows-sandbox-service.exe",
+    "codex-windows-sandbox-setup.exe",
+    "winpty/winpty.dll",
+    "winpty/winpty-agent.exe",
+    "winpty/LICENSE.winpty"
+  ]
+}

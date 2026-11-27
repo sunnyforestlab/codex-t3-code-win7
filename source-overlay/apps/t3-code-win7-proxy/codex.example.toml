@@ -1,0 +1,14 @@
+model = "local-model"
+model_provider = "local_chat_proxy"
+approval_policy = "on-request"
+sandbox_mode = "read-only"
+
+[windows]
+sandbox = "elevated"
+allow_mxc = false
+
+[model_providers.local_chat_proxy]
+name = "Local Chat Completions"
+base_url = "http://127.0.0.1:18765/v1"
+wire_api = "responses"
+supports_websockets = false

@@ -1,0 +1,41 @@
+# T3 Code y Codex CLI en Windows 7
+
+[English](README.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [日本語](README.ja.md)
+
+Este proyecto adapta **la aplicación de escritorio T3 Code 0.1.10 y el backend Codex CLI 0.171.0** a **Windows 7 SP1 x64**. Desde el panel de configuración de modelos de T3 puedes añadir tu propio proveedor, seleccionar un modelo y usar Codex para ejecutar comandos y modificar archivos del proyecto en el entorno aislado. El proxy local de la aplicación admite dos protocolos de streaming. Puede reenviar las solicitudes Responses directamente o convertirlas a Chat Completions y traducir las respuestas y llamadas a herramientas al formato de Codex.
+
+**El entorno aislado de Codex con elevación tradicional (`elevated`) superó las 8 pruebas específicas.** En una máquina virtual con Windows 7, Codex pudo escribir en el espacio de trabajo con una cuenta restringida dedicada. Se bloquearon las escrituras en el directorio de prueba situado fuera del espacio de trabajo. Las pruebas también cubrieron la terminal interactiva con texto en chino, la política de red, la limpieza de procesos secundarios tras una cancelación o un tiempo de espera agotado, y la instalación, desinstalación y reinstalación del entorno aislado. Los archivos de ejecución del entorno aislado de la versión candidata histórica r05 coinciden con los de la versión probada, por lo que se mantienen esos ocho resultados.
+
+## Cambios principales
+
+- **Configuración del modelo según el entorno de ejecución.** En **Configuración → Proveedores → Configuración de modelos** de T3, introduce la URL del servicio, el ID del modelo y una clave de API opcional. El Codex incluido y una instalación independiente de DeepSeek Harness pueden usar el proxy local con reenvío directo de Responses o conversión a Chat Completions. Desde el mismo panel se puede configurar un servicio compatible con Anthropic Messages para Claude Code en un entorno remoto de T3 conectado. [Configuración de modelos](source-overlay/apps/t3-code-win7/README.md#模型配置)
+- **Transferencia de sesiones de texto.** Usa `T3.cmd thread export` para exportar una sesión de texto finalizada a JSON y `T3.cmd thread import` para importarla y reanudarla en otro equipo o proyecto. Se conservan el título, los mensajes y su orden.
+- **Compatibilidad del escritorio, el servicio y las herramientas con Windows 7.** Se adaptaron la carga de recursos de Electron, WinPTY y la ruta de PowerShell de la terminal integrada, el cambio entre árboles de trabajo de Git, la búsqueda de archivos del espacio de trabajo y los componentes necesarios para el navegador y la vista previa de HTML. También se corrigió la medición del uso de recursos en la página de diagnóstico.
+- **Backend e instalación de Codex.** Se adaptaron la CLI independiente, la interfaz de texto de la consola clásica y el canal de control en segundo plano. El proyecto integra el servicio de aislamiento de Codex en Windows 7 e incluye scripts para crear el instalador NSIS y el paquete portátil.
+
+## Instalación y primer uso
+
+**T3 Code y Codex CLI se instalan juntos.** El instalador (EXE) para Windows 7 SP1 x64 incluye el escritorio y el servidor T3 adaptados, Codex CLI, el servicio de aislamiento y versiones compatibles de Electron, PowerShell y las herramientas de búsqueda. Consulta [Estado de los paquetes](#estado-de-los-paquetes) para conocer su disponibilidad.
+
+1. **Instalación.** Ejecuta el EXE del proyecto y concede permisos de administrador cuando Windows lo solicite. El instalador despliega los componentes incluidos, registra el servicio de aislamiento de Codex y crea un acceso directo en el menú Inicio.
+2. **Inicio.** Abre **T3 Code Win7** desde el menú Inicio. En Windows 7 SP1 x64 se verificó con r05 que un usuario estándar podía iniciar la instalación y, tras la autorización de un administrador, abrir la pantalla de bienvenida desde el acceso directo.
+3. **Conexión del modelo.** Para usar un modelo personalizado, abre **Configuración → Proveedores → Configuración de modelos** e introduce una URL accesible, el ID del modelo y la clave de API si el proveedor la requiere. Guarda y selecciona el modelo para iniciar una conversación. Para el uso habitual puedes usar el Codex incluido. Si eliges DeepSeek Harness local o Claude Code remoto, instala esa herramienta en el entorno correspondiente.
+
+## Código fuente
+
+Para compilar el proyecto, recupera las revisiones fijadas de los repositorios originales en una versión moderna de Windows y aplica los cambios de Windows 7. El instalador original de T3 que figura en la guía se usa en el equipo de compilación para extraer los archivos del escritorio y del servidor, que quedan incluidos en el paquete resultante. Consulta la [guía de compilación](BUILD.md) para ver las herramientas, los componentes de ejecución y las versiones de los archivos de entrada.
+
+## Alcance de la verificación histórica de r05
+
+El 26 de noviembre de 2026, la versión candidata W7-A07 r05 superó las siguientes comprobaciones dentro del alcance definido. Los resultados de los paquetes que se vuelvan a compilar a partir del código actual se publicarán por separado.
+
+| Producto | Verificadas directamente con r05 | Resultados anteriores aplicables a los mismos flujos de ejecución | Total |
+| --- | ---: | ---: | ---: |
+| Codex CLI | 1 | 88 | 89/89 |
+| T3 Code | 2 | 122 | 124/124 |
+
+Las tres comprobaciones directas fueron el arranque y la detención del backend de Codex desde una cuenta estándar, la verificación de los 1412 archivos del ZIP portátil y la instalación por interfaz gráfica desde una cuenta estándar, con el primer inicio desde el menú Inicio y la posterior desinstalación. El alcance original dejó fuera 4 comprobaciones de Codex y 30 de T3 Code. La página de diagnóstico tiene un problema de visualización conocido. Si la ruta del proceso contiene espacios, el nombre puede aparecer como `Program`.
+
+## Estado de los paquetes
+
+Los materiales iniciales incluyen el código fuente, los parches para Windows 7 y la guía de compilación. El instalador y el paquete portátil estarán disponibles por separado en GitHub Releases después de recompilarlos a partir del código actual y completar las revisiones de privacidad, avisos de terceros y funcionamiento en Windows 7. DeepSeek Harness es opcional y se instala por separado. Sus conversaciones y el reenvío mediante ACP en Windows 7 se verificarán con los paquetes recompilados.

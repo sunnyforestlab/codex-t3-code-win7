@@ -1,0 +1,18 @@
+# Local build outputs and credentials
+/build/
+/target/
+node_modules/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+*.log
+*.dmp
+*.pdb
+*.exe
+*.zip
+/local-only/
+/codex-win7-work/

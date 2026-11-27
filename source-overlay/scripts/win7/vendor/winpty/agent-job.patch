@@ -1,0 +1,51 @@
+diff --git a/src/include/winpty.h b/src/include/winpty.h
+--- a/src/include/winpty.h
++++ b/src/include/winpty.h
+@@ -105,6 +105,10 @@
+  * agent RPC request.  Must be greater than 0.  Can be INFINITE. */
+ WINPTY_API void
+ winpty_config_set_agent_timeout(winpty_config_t *cfg, DWORD timeoutMs);
++
++/* Codex extension: explicit opt-in only for an enclosing Job that permits breakaway. */
++WINPTY_API void
++codex_winpty_config_set_agent_breakaway(winpty_config_t *cfg, BOOL enabled);
+ 
+ 
+ 
+diff --git a/src/libwinpty/WinptyInternal.h b/src/libwinpty/WinptyInternal.h
+--- a/src/libwinpty/WinptyInternal.h
++++ b/src/libwinpty/WinptyInternal.h
+@@ -47,6 +47,7 @@
+     int rows = 25;
+     int mouseMode = WINPTY_MOUSE_MODE_AUTO;
+     DWORD timeoutMs = 30000;
++    DWORD agentCreationFlags = 0;
+ };
+ 
+ struct winpty_s {
+diff --git a/src/libwinpty/winpty.cc b/src/libwinpty/winpty.cc
+--- a/src/libwinpty/winpty.cc
++++ b/src/libwinpty/winpty.cc
+@@ -185,6 +185,13 @@
+ winpty_config_set_agent_timeout(winpty_config_t *cfg, DWORD timeoutMs) {
+     ASSERT(cfg != nullptr && timeoutMs > 0);
+     cfg->timeoutMs = timeoutMs;
++}
++
++WINPTY_API void
++codex_winpty_config_set_agent_breakaway(winpty_config_t *cfg, BOOL enabled) {
++    ASSERT(cfg != nullptr);
++    // Only the ordinary Rust adapter opts in; restricted hosts keep the default zero.
++    cfg->agentCreationFlags = enabled ? CREATE_BREAKAWAY_FROM_JOB : 0;
+ }
+ 
+ 
+@@ -658,7 +665,7 @@
+                 << cfg->cols << L' '
+                 << cfg->rows).str_moved();
+         auto wp = createAgentSession(cfg, desktopName, params,
+-                                     CREATE_NEW_CONSOLE);
++                                     CREATE_NEW_CONSOLE | cfg->agentCreationFlags);
+ 
+         // Close handles to the background desktop and restore the original
+         // window station.  This must wait until we know the agent is running

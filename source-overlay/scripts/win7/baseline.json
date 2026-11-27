@@ -1,0 +1,7 @@
+{
+  "upstreamTag": "rust-v0.171.0",
+  "upstreamCommit": "ccf9be8cc458bd6b8336fe84d68d8893f2691a5e",
+  "rustToolchain": "1.99.1",
+  "rustTarget": "x86_64-win7-windows-msvc",
+  "rustupInstallerSha256": "38027d51d69a5d05493627a0634dbea52d6cd793c8f072d2373d3f4163eec7db"
+}

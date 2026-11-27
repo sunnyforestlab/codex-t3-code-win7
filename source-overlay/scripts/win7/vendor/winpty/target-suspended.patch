@@ -1,0 +1,142 @@
+diff --git a/src/agent/Agent.cc b/src/agent/Agent.cc
+--- a/src/agent/Agent.cc
++++ b/src/agent/Agent.cc
+@@ -322,7 +322,8 @@
+     const int type = packet.getInt32();
+     switch (type) {
+     case AgentMsg::StartProcess:
+-        handleStartProcessPacket(packet);
++    case AgentMsg::StartProcessSuspended:
++        handleStartProcessPacket(packet, type == AgentMsg::StartProcessSuspended);
+         break;
+     case AgentMsg::SetSize:
+         // TODO: I think it might make sense to collapse consecutive SetSize
+@@ -344,7 +345,7 @@
+     m_controlPipe->write(bytes.data(), bytes.size());
+ }
+ 
+-void Agent::handleStartProcessPacket(ReadBuffer &packet)
++void Agent::handleStartProcessPacket(ReadBuffer &packet, bool suspended)
+ {
+     ASSERT(m_childProcess == nullptr);
+     ASSERT(!m_closingOutputPipes);
+@@ -352,6 +353,7 @@
+     const uint64_t spawnFlags = packet.getInt64();
+     const bool wantProcessHandle = packet.getInt32() != 0;
+     const bool wantThreadHandle = packet.getInt32() != 0;
++    ASSERT(!suspended || (wantProcessHandle && wantThreadHandle));
+     const auto program = packet.getWString();
+     const auto cmdline = packet.getWString();
+     const auto cwd = packet.getWString();
+@@ -381,10 +383,12 @@
+         sui.hStdError = m_errorBuffer->conout();
+     }
+ 
++    const DWORD creationFlags =
++        CREATE_UNICODE_ENVIRONMENT | (suspended ? CREATE_SUSPENDED : 0);
+     const BOOL success =
+         CreateProcessW(programArg, cmdlineArg, nullptr, nullptr,
+                        /*bInheritHandles=*/inheritHandles,
+-                       /*dwCreationFlags=*/CREATE_UNICODE_ENVIRONMENT,
++                       creationFlags,
+                        envArg, cwdArg, &sui, &pi);
+     const int lastError = success ? 0 : GetLastError();
+ 
+diff --git a/src/agent/Agent.h b/src/agent/Agent.h
+--- a/src/agent/Agent.h
++++ b/src/agent/Agent.h
+@@ -57,7 +57,7 @@
+     void pollControlPipe();
+     void handlePacket(ReadBuffer &packet);
+     void writePacket(WriteBuffer &packet);
+-    void handleStartProcessPacket(ReadBuffer &packet);
++    void handleStartProcessPacket(ReadBuffer &packet, bool suspended);
+     void handleSetSizePacket(ReadBuffer &packet);
+     void pollConinPipe();
+ 
+diff --git a/src/include/winpty.h b/src/include/winpty.h
+--- a/src/include/winpty.h
++++ b/src/include/winpty.h
+@@ -208,6 +208,14 @@
+              DWORD *create_process_error /*OPTIONAL*/,
+              winpty_error_ptr_t *err /*OPTIONAL*/);
+ 
++/* Codex extension: return both handles without running the target thread. */
++WINPTY_API BOOL
++codex_winpty_spawn_suspended(winpty_t *wp,
++                             const winpty_spawn_config_t *cfg,
++                             HANDLE *process_handle,
++                             HANDLE *thread_handle,
++                             DWORD *create_process_error /*OPTIONAL*/,
++                             winpty_error_ptr_t *err /*OPTIONAL*/);
+ 
+ 
+ /*****************************************************************************
+diff --git a/src/libwinpty/winpty.cc b/src/libwinpty/winpty.cc
+--- a/src/libwinpty/winpty.cc
++++ b/src/libwinpty/winpty.cc
+@@ -841,13 +841,13 @@
+     return OwnedHandle(result);
+ }
+ 
+-WINPTY_API BOOL
+-winpty_spawn(winpty_t *wp,
+-             const winpty_spawn_config_t *cfg,
+-             HANDLE *process_handle /*OPTIONAL*/,
+-             HANDLE *thread_handle /*OPTIONAL*/,
+-             DWORD *create_process_error /*OPTIONAL*/,
+-             winpty_error_ptr_t *err /*OPTIONAL*/) {
++static BOOL spawnProcess(winpty_t *wp,
++                         const winpty_spawn_config_t *cfg,
++                         HANDLE *process_handle,
++                         HANDLE *thread_handle,
++                         DWORD *create_process_error,
++                         winpty_error_ptr_t *err,
++                         bool suspended) {
+     API_TRY {
+         ASSERT(wp != nullptr && cfg != nullptr);
+ 
+@@ -860,7 +860,8 @@
+ 
+         // Send spawn request.
+         auto packet = newPacket();
+-        packet.putInt32(AgentMsg::StartProcess);
++        // Older agents ignore this opcode, so they cannot launch an unchecked target.
++        packet.putInt32(suspended ? AgentMsg::StartProcessSuspended : AgentMsg::StartProcess);
+         packet.putInt64(cfg->winptyFlags);
+         packet.putInt32(process_handle != nullptr);
+         packet.putInt32(thread_handle != nullptr);
+@@ -913,6 +914,22 @@
+ }
+ 
+ 
++WINPTY_API BOOL
++winpty_spawn(winpty_t *wp, const winpty_spawn_config_t *cfg,
++             HANDLE *process_handle, HANDLE *thread_handle,
++             DWORD *create_process_error, winpty_error_ptr_t *err) {
++    return spawnProcess(wp, cfg, process_handle, thread_handle,
++                        create_process_error, err, false);
++}
++
++WINPTY_API BOOL
++codex_winpty_spawn_suspended(winpty_t *wp, const winpty_spawn_config_t *cfg,
++                             HANDLE *process_handle, HANDLE *thread_handle,
++                             DWORD *create_process_error, winpty_error_ptr_t *err) {
++    return spawnProcess(wp, cfg, process_handle, thread_handle,
++                        create_process_error, err, true);
++}
++
+ 
+ /*****************************************************************************
+  * winpty agent RPC calls: everything else */
+diff --git a/src/shared/AgentMsg.h b/src/shared/AgentMsg.h
+--- a/src/shared/AgentMsg.h
++++ b/src/shared/AgentMsg.h
+@@ -26,6 +26,7 @@
+     enum Type {
+         StartProcess,
+         SetSize,
++        StartProcessSuspended,
+     };
+ };
+ 
