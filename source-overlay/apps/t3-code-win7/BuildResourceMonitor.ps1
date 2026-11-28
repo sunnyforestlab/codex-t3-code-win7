@@ -22,7 +22,9 @@ $variables = @{
     CARGO_HOME = Join-Path $root 'build/win7/cargo'
     CARGO_TARGET_DIR = $target
     RUSTC_BOOTSTRAP = '1'
-    RUSTFLAGS = '-C target-feature=+crt-static -C link-arg=/SUBSYSTEM:CONSOLE,6.01'
+    CARGO_ENCODED_RUSTFLAGS = (@('-C', 'target-feature=+crt-static', '-C', 'link-arg=/SUBSYSTEM:CONSOLE,6.01',
+        "--remap-path-prefix=$root=/src/codex", "--remap-path-prefix=$($root.Replace('\', '/'))=/src/codex",
+        "--remap-path-prefix=$work=/src/resource-monitor", "--remap-path-prefix=$($work.Replace('\', '/'))=/src/resource-monitor") -join [char]31)
     CARGO_HTTP_MULTIPLEXING = 'false'
     CARGO_HTTP_TIMEOUT = '60'
     TEMP = $source
@@ -62,7 +64,7 @@ try {
     & $rustup run $rust.rustToolchain cargo build @cargoArgs | Out-Host
     if ($LASTEXITCODE -ne 0) { throw '构建 Win7 T3 资源监视器失败。' }
     if ($Test) {
-        Remove-Item Env:RUSTFLAGS
+        Remove-Item Env:CARGO_ENCODED_RUSTFLAGS
         & $rustup run $rust.rustToolchain cargo test --locked --release --target x86_64-pc-windows-msvc `
             --manifest-path (Join-Path $source 'Cargo.toml') | Out-Host
         if ($LASTEXITCODE -ne 0) { throw 'Win7 T3 资源监视器单元测试失败。' }

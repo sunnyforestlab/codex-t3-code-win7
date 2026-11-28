@@ -1,10 +1,10 @@
 [CmdletBinding()]
 param(
-    [string]$DshBaseline,
+    [string]$DshBaseline = 'D:\DSH-win7\baseline\0.2.2-rc.1-win7.1',
     [string]$Installer,
     [string]$SevenZip = 'C:\Program Files\7-Zip\7z.exe',
     [string]$AsarModule,
-    [string]$DshImportPatch,
+    [string]$DshImportPatch = 'D:\DSH-win7\src\0.2.2-rc.1\dsh-win7\scripts\patch-imports.ps1',
     [string]$CodexBin,
     [string]$Win7ChromiumArchive,
     [switch]$Zip
@@ -13,11 +13,6 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $cache = Join-Path $root 'build/t3-code-win7'
-if (-not $DshBaseline -or -not $DshImportPatch) {
-    throw '请指定 -DshBaseline 与 -DshImportPatch。'
-}
-$DshBaseline = (Resolve-Path -LiteralPath $DshBaseline).Path
-$DshImportPatch = (Resolve-Path -LiteralPath $DshImportPatch).Path
 $baseline = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'baseline.json') -Raw | ConvertFrom-Json
 $version = $baseline.upstreamTag -replace '^v', ''
 $commit = $baseline.upstreamCommit
@@ -97,6 +92,8 @@ $electronFiles = (Get-ChildItem -LiteralPath $dsh -File | Where-Object {
 }).Name
 foreach ($name in $electronFiles) { Copy-DshFile $name (Join-Path $app $name) }
 Copy-DshFile 'DeepSeek Harness.exe' (Join-Path $app 'T3 Code Win7.exe')
+$appIcon = Join-Path $PSScriptRoot 'assets/t3-code-win7.ico'
+& (Join-Path $PSScriptRoot 'Set-ApplicationIcon.ps1') -Executable (Join-Path $app 'T3 Code Win7.exe') -Icon $appIcon
 foreach ($locale in Get-ChildItem -LiteralPath (Join-Path $dsh 'locales') -File) {
     Copy-DshFile "locales/$($locale.Name)" (Join-Path $app "locales/$($locale.Name)")
 }
@@ -137,6 +134,7 @@ $modelRuntime = Join-Path $resources 'runtime/model-config'
 $modelProxy = Join-Path $resources 'runtime/t3-code-win7-proxy'
 New-Item -ItemType Directory -Path $modelRuntime, $modelProxy | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'ModelConfigRuntime.mjs') -Destination $modelRuntime
+Copy-Item -LiteralPath (Join-Path $root 'codex-rs/models-manager/models.json') -Destination (Join-Path $modelRuntime 'codex-models.json')
 $proxySource = Join-Path $PSScriptRoot '../t3-code-win7-proxy'
 foreach ($name in @('proxy.mjs', 'request.mjs', 'stream.mjs', 'LICENSE.OpenCodex')) {
     Copy-Item -LiteralPath (Join-Path $proxySource $name) -Destination $modelProxy
@@ -231,11 +229,12 @@ foreach ($name in @('Launch.cmd', 'T3.cmd')) {
     $launcher = (Get-Content -LiteralPath (Join-Path $PSScriptRoot $name) -Raw) -replace '\r?\n', "`r`n"
     [IO.File]::WriteAllText((Join-Path $app $name), $launcher, [Text.Encoding]::ASCII)
 }
+& (Join-Path $PSScriptRoot 'Build-DesktopLauncher.ps1') -Output (Join-Path $app 'T3 Code Launcher.exe') | Out-Host
 [ordered]@{
     t3Version = $version
     t3Commit = $commit
     installerSha256 = $installerSha
-    dshBaseline = '0.2.2-rc.1-win7.1'
+    dshBaseline = (Resolve-Path -LiteralPath $DshBaseline).Path
     codexSha256 = $codexHashes
     win7Chromium = if ($Win7ChromiumArchive) { $baseline.win7Chromium } else { $null }
     workspaceSearch = @{ commit = $workspaceSearch.sourceCommit; sha256 = $workspaceSearch.sha256 }

@@ -2,6 +2,8 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [日本語](README.ja.md)
 
+[下载 Windows 7 SP1 x64 版 v0.1.0-rc.2](https://github.com/sunnyforestlab/codex-t3-code-win7/releases/tag/v0.1.0-rc.2)
+
 本项目将 **T3 Code 0.1.10 桌面端和 Codex CLI 0.171.0 后端**一同移植到 **Windows 7 SP1 x64**。你可以在 T3 的「模型配置」面板添加自己的模型供应商，选择模型，再让 Codex 在沙箱里运行命令、修改项目文件。桌面端内置的本机代理支持两种流式接口：直接转发 Responses，或将请求转换为 Chat Completions，再把回复和工具调用转回 Codex 使用的格式。
 
 **据我们所知，这是目前有记录的、最早在 Windows 7 SP1 x64 上实测通过 Codex 传统提权沙箱（`elevated`）的移植。** 全部 8 项专项验收均在虚拟机中通过。Codex 使用专用受限账户成功写入工作区，向工作区外测试目录的写入被阻止。验收还覆盖中文交互终端、网络策略、取消与超时后的子进程清理，以及沙箱的安装、卸载和重装。历史 r05 候选的沙箱运行文件与已验证版本一致，因此沿用这 8 项结果。
@@ -18,8 +20,8 @@
 **T3 Code 和 Codex CLI 一次安装。** 本项目为 Windows 7 SP1 x64 制作了一体化安装程序（EXE），内含移植后的 T3 桌面与服务端、Codex CLI、沙箱服务，以及适配 Win7 的 Electron、PowerShell 和搜索工具。安装包的公开发布进度见下方「安装包状态」。
 
 1. **安装。** 运行本项目的 EXE，按 Windows 提示授予管理员权限。安装程序会部署随包组件、注册 Codex 沙箱服务，并创建开始菜单快捷方式。
-2. **启动。** 从开始菜单打开 **T3 Code Win7** 即可进入桌面。r05 已在 Win7 SP1 x64 上验证：标准用户发起安装、管理员授权后，标准用户可以从快捷方式打开欢迎页。
-3. **连接模型。** 首次使用自定义模型时，在 **设置 → 提供方 → 模型配置** 中填入可访问的接口地址、模型 ID，以及供应商要求的 API 密钥，保存并选中模型后即可开始对话。平时使用随包 Codex 即可；选择本机 DeepSeek Harness 或远端 Claude Code 时，才需要在相应环境安装该工具。
+2. **启动。** 从开始菜单打开 **Codex T3 Win 7**，桌面直接进入主界面，后台运行时无需打开单独的命令行窗口。
+3. **连接模型。** 打开 **设置 → 模型供应商**。「官方」支持 ChatGPT 登录或 OpenAI API Key，「第三方供应商」用于自定义接口。聊天中从同一个 Codex 入口按来源选择模型。
 
 ## 获取源码
 

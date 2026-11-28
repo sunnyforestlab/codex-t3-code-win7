@@ -17,7 +17,7 @@ if ($LASTEXITCODE) { throw '获取上游源码失败。' }
 Set-Location -LiteralPath $work
 git checkout --detach $upstream
 if ($LASTEXITCODE) { throw '切换到固定上游提交失败。' }
-$patch = Join-Path $release 'patches/codex-win7-r05.patch'
+$patch = Join-Path $release 'patches/codex-win7-rc2.patch'
 git apply --check --whitespace=error-all $patch
 if ($LASTEXITCODE) { throw '源码补丁检查失败。' }
 git apply $patch
@@ -67,6 +67,19 @@ pnpm --dir $asarTool --ignore-workspace add --ignore-scripts --save-exact '@elec
 `package.ps1` 将每次组装写入 `build/t3-code-win7/stage-*`。安装器入口从便携 ZIP 的同级目录读取 `inputs.json`，输出目录必须是新目录。Windows 7 解压后从 `Launch.cmd` 启动。
 
 从源码构建全套依赖与按历史候选重组的输入不同。目前发布源码未附 DSH 冻结文件树及其清单、固定 Chromium 浏览器树、历史 r04 ZIP 或其组装输入。需要这些匹配摘要的外部文件才能复现相应流程。成品字节还受压缩工具版本、归档时间戳及编译环境影响。
+
+## v0.1.0-rc.2 发行包的组装
+
+rc.2 沿用 rc.1 的原生二进制和兼容性运行时。在 rc.1 载荷上从固定原版 T3 归档重建 `app.asar` 和 `server.asar`，并复制更新后的 `ModelConfigRuntime.mjs` 和随包 Codex 模型目录。模型目录取自固定上游的 `codex-rs/models-manager/models.json`。用本标签的 `Installer.nsi`、按载荷文件清单生成的卸载宏和 NSIS 3.04 打包。
+
+| 组件 | SHA-256 |
+| --- | --- |
+| `app.asar` | `8daa6e20464c548f9c5263532c255579b494a96d02ad40cc9254dcdb7e4f8556` |
+| `server.asar` | `d4f4c73fded5021800efc1b65de19f09211a42e7677b5dbf61fe4078d491294e` |
+| `ModelConfigRuntime.mjs` | `60396c298fa8128be8f0e666ef52d2d514e5044367e8fac5ee46c958119f5318` |
+| `codex-models.json` | `7af9679c23092de5f681d25ab4049a348dc1df2051d6e9c1337f866500530df8` |
+
+本标签包含这次更新的桌面、服务端和安装器源码，以及固定上游上的 Win7 Rust 改动。公开构建流程可从固定输入组装新包，尚未验证它与增量组装的发行 EXE 字节完全相同。
 
 ## 用锁定的 r04 和替换件重组 r05
 

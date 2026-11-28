@@ -46,4 +46,33 @@ OpenCodex 源码固定为 `lidge-jun/opencodex@f3a47c67597ee4dfde47405fde21cbbe0
 | `src/adapters/openai-chat.ts`、`src/lib/sse-decoder.ts` | `stream.mjs` 复用 SSE 字段解析并适配 UTF-8 分片，沿用工具分片缓冲及结束信号校验。 |
 | `src/bridge/sse.ts` | `stream.mjs` 保留文本与工具项的事件顺序，以 Node HTTP 回包，按下游消费速度写入。 |
 
-运行入口用 Node 的 `http` 和取消信号承接转发。OpenCodex 的模型路由、账户管理和持久化在这条链路之外。
+运行入口用 Node 的 `http` 和取消信号承接转发。OpenCodex 的模型路由、账户管理和持久化在这条链路之外。抽取的转换逻辑已用 Win 7 Node 执行，无需切换至 CC Switch 的 Rust 转换层。
+
+## 复测
+
+```bat
+"C:\path\to\win7-node\node.exe" --test test\proxy.test.mjs
+```
+
+如需用 T3 界面复测模拟链路，先运行 `node test\serve-mock.mjs chat-evidence.json`，然后将代理的上游端口设为 `18766`、上游模型设为 `mock-chat`。在新会话依次输入包含 `PROXY_TOOL` 和 `PROXY_NEXT` 的两条消息。第二轮应看到「历史确认，续聊完成」。
+
+真实模型验证使用社区移植版 `cloudwithax/llama-cpp-win7` 的 `b10333` AVX2 发布包。包内 `llama-server.exe` 报告 `10335 (74ce15741)`。模型为 `ggml-org/Qwen3-1.7B-GGUF` 的 `Qwen3-1.7B-Q4_K_M.gguf`，SHA-256 为 `d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5`。
+
+```bat
+llama-server.exe --host 127.0.0.1 --port 18767 --model "C:\models\Qwen3-1.7B-Q4_K_M.gguf" --alias qwen-local --ctx-size 16384 --threads 2 --parallel 1 --jinja --reasoning off
+```
+
+将代理的上游 URL 设为 `http://127.0.0.1:18767/v1/chat/completions`，模型设为 `qwen-local`。Codex 初始化会发送工具定义和客户端提示词。测试机上的一个默认请求达到了 14,662 tokens，超过 12,288 tokens 的服务上下文。CPU 首次处理长提示也可能耗时数分钟，可以在隔离的 Codex provider 中按本机情况调整 `stream_idle_timeout_ms`。
+
+## 实际验证结果
+
+2026 年 11 月 21 日，Windows 7 SP1 x64（6.1.7601）、T3 Code v0.1.10、本仓库 Win 7 Codex 0.171 和 Win 7 Node v24.21.0。
+
+| 路径 | 结果 |
+| --- | --- |
+| 真实代理 + 模拟 Chat 上游 | 开发机和 Win 7 各 11 项通过，覆盖拆分的 UTF-8 文本、交错工具参数、历史回放、取消、HTTP 错误和异常断流。未完成的工具参数不会产生工具执行项。 |
+| Win 7 T3 界面 → Codex → 代理 → 模拟模型 | 通过。Codex 执行无副作用的本地输出工具，模拟上游收到 `call_fixture` 和实际输出 `BRIDGE_TOOL_RESULT`。下一轮发送同一工具历史，界面先显示「历史确认」，随后显示「历史确认，续聊完成」。 |
+| 断网 Win 7 Responses 客户端 → 代理 → llama.cpp + Qwen | 通过。移除虚拟机 IPv4 默认路由并确认无 IPv6 默认路由，外网连接探测返回 `ENETUNREACH`。三个回环请求依次验证真实模型的工具参数分片、按模型生成的调用 ID 回传工具结果，以及下一轮从历史中复述结果。 |
+| 断网 Win 7 T3 界面 → Codex → 代理 → llama.cpp + Qwen | 待完成。默认提示超出初始模型上下文。将上下文增至 16,384、在隔离配置中缩短模型基础提示、将 Codex SSE 空闲超时提高到 600 秒后，4 GiB 双核虚拟机的预填充仍未在该请求超时前完成。重试进入队列后手动停止。 |
+
+验收证据在仓库的 `build/t3-code-win7-proxy/`。关键文件为 `node-tests-win7.log`、`mock-final-chat.json`、`win7-final-mock-stream.json`、`direct-real-bridge-offline.log`、`offline-probe.log` 和 `llama-v2.log`。

@@ -22,9 +22,11 @@ $variables = @{
     CARGO_HOME = Join-Path $root 'build/win7/cargo'
     CARGO_TARGET_DIR = $targetDir
     RUSTC_BOOTSTRAP = '1'
-    RUSTFLAGS = '-C target-feature=+crt-static -C link-arg=/SUBSYSTEM:WINDOWS,6.01'
+    CARGO_ENCODED_RUSTFLAGS = (@('-C', 'target-feature=+crt-static', '-C', 'link-arg=/SUBSYSTEM:WINDOWS,6.01',
+        "--remap-path-prefix=$root=/src/codex", "--remap-path-prefix=$($root.Replace('\', '/'))=/src/codex") -join [char]31)
     CARGO_HTTP_MULTIPLEXING = 'false'
     CARGO_HTTP_TIMEOUT = '60'
+    CFLAGS_x86_64_win7_windows_msvc = "/experimental:deterministic /pathmap:$root=/src/codex"
 }
 $original = @{}
 foreach ($key in $variables.Keys) {

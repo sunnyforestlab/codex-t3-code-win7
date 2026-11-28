@@ -27,7 +27,7 @@ $serviceRelativePath = 'resources/runtime/bin/codex-windows-sandbox-service.exe'
 # 使用便携 ZIP，避免从运行过的暂存目录带入日志。
 & $SevenZip x $PortableZip "-o$payload" -bso0
 if ($LASTEXITCODE -ne 0) { throw '解压便携 ZIP 失败。' }
-foreach ($required in @('Launch.cmd', 'T3 Code Win7.exe', 'resources/app.asar', 'resources/server.asar', 'resources/runtime/bin/codex.exe', $serviceRelativePath)) {
+foreach ($required in @('Launch.cmd', 'T3 Code Launcher.exe', 'T3 Code Win7.exe', 'resources/app.asar', 'resources/server.asar', 'resources/runtime/bin/codex.exe', $serviceRelativePath)) {
     if (-not (Test-Path -LiteralPath (Join-Path $payload $required) -PathType Leaf)) {
         throw "便携包缺少 $required。"
     }

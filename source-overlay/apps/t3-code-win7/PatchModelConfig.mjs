@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { patchAgentModelRows } from './PatchAgentModelRows.mjs';
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
@@ -41,28 +42,87 @@ export function patchModelConfigDesktop(scratch) {
 }
 
 export function patchModelConfigWeb(scratch) {
-  const path = join(scratch, 'apps', 'server', 'dist', 'client', 'assets', '_chat.settings.providers-CMJUN38O.js');
+  const assets = join(scratch, 'apps', 'server', 'dist', 'client', 'assets');
+  const providerChunk = '_chat.settings.providers-CMJUN38O.js';
+  const path = join(assets, providerChunk);
   const bytes = readFileSync(path);
   if (sha256(bytes) !== '12cef002b513848965aa5bf3773dcb4b2e4f9154773eaab22c6c0a6fc405713e') {
     throw new Error('T3 Providers 路由与锁定版本不符。');
   }
   let source = bytes.toString('utf8');
-  source = replaceOnce(source, 'function Gn(){let e=', 'function Gn(){const primaryEnvironmentId=ye();let e=');
-  const original = 'o=(0,$.jsx)(On,{environmentId:n.environmentId,...i,projectIds:a,scoped:!0})';
-  const nativePanel = original.slice(2);
-  const bridgePanel = '$.jsx(T3Win7ModelConfig,{environmentId:n.environmentId},n.environmentId)';
-  const local = 'window.t3Win7ModelConfig&&n.environmentId===primaryEnvironmentId&&n.entry.target._tag===`PrimaryConnectionTarget`';
-  // 自定义供应商用本机 Codex 实例，远程环境的原版设置不触发本机代理写入。
-  source = replaceOnce(source, original,
-    `o=${local}?$.jsxs(Et,{className:\`gap-6\`,children:[${bridgePanel},${nativePanel}]}):${nativePanel}`);
-  // 远端面板继承原版 Providers 的连接和编辑权限，只通过目标环境的 RPC 保存。
-  source = replaceOnce(source, 'function In(e){let t=',
-    'function In(e){const primary=ye();const settings=Se(e.environmentId);const policy=Ge(e.environmentId);' +
-    'const drivers=policy?.limits?.providers?.allowedDrivers;' +
-    'const panel=window.t3Win7ModelConfig&&e.environmentId!==primary&&!e.readOnly&&(!drivers||drivers.includes("claudeAgent"))' +
-    '?$.jsx(T3Win7ModelConfig,{environmentId:e.environmentId,remoteInstances:settings.providerInstances??{}},e.environmentId):null;' +
-    'return $.jsxs($.Fragment,{children:[panel,$.jsx(T3Win7NativeEnvironmentProviders,e)]});}' +
-    'function T3Win7NativeEnvironmentProviders(e){let t=');
+  // Keep the scope selector available when no device is connected to the current scope.
+  source = replaceOnce(source,
+    'n=(0,$.jsx)(`p`,{className:`p-8 text-sm text-muted-foreground`,children:t}),e[0]=t,e[1]=n',
+    'n=(0,$.jsx)(Et,{children:(0,$.jsx)(`p`,{className:`text-sm text-muted-foreground`,children:t})}),e[0]=t,e[1]=n');
+  source = replaceOnce(source, 'export{Gn as component};',
+    'export{Gn as component,T3Win7ModelProvidersPage as modelProvidersComponent};');
   const panel = readFileSync(new URL('./ModelConfigPanel.js', import.meta.url), 'utf8');
-  writeFileSync(path, `${source}\n${panel}\n`);
+  const eyeIcons = 'import { t as T3Win7Eye } from "./eye-BCsasFEn.js";\n' +
+    'import { t as T3Win7EyeOff } from "./eye-off-DP3TnKkz.js";\n';
+  writeFileSync(path, `${eyeIcons}${source}\n${panel}\n${modelProvidersPage}\n`);
+
+  const mainPath = join(assets, 'main-fgzYaqEM.js');
+  let main = readFileSync(mainPath, 'utf8');
+  // Reuse the original lazy chunk and its dependency preloads for the second route.
+  const providerComponent = main.match(/component:rd\(\(\)=>n\(\(\)=>import\(`\.\/_chat\.settings\.providers-CMJUN38O\.js`\),__vite__mapDeps\(\[[\d,]+\]\)\),`component`\)/)?.[0];
+  if (!providerComponent) throw new Error('T3 Providers 入口与锁定版本不符。');
+  const modelComponent = providerComponent.replace('`component`)', '`modelProvidersComponent`)');
+  main = replaceOnce(main, `${providerComponent}}),`,
+    `${providerComponent}}),T3Win7ModelProvidersRoute=td(\`/_chat/settings/model-providers\`)({${modelComponent}}),`);
+  const registerProviderRoute = 'fae=E9.update({id:`/providers`,path:`/providers`,getParentRoute:()=>O9}),';
+  main = replaceOnce(main, registerProviderRoute, registerProviderRoute +
+    'T3Win7ModelProvidersChild=T3Win7ModelProvidersRoute.update({id:`/model-providers`,path:`/model-providers`,getParentRoute:()=>O9}),');
+  main = replaceOnce(main, 'ChatSettingsProvidersRoute:fae,',
+    'ChatSettingsProvidersRoute:fae,ChatSettingsModelProvidersRoute:T3Win7ModelProvidersChild,');
+  writeFileSync(mainPath, main);
+
+  const settingsPath = join(assets, '_chat.settings-DQE-vk1K.js');
+  let settings = readFileSync(settingsPath, 'utf8');
+  settings = replaceOnce(settings, '"/settings/providers":c,', '"/settings/model-providers":b,"/settings/providers":c,');
+  settings = replaceOnce(settings, 'r.pathname===`/settings/providers`?a?.environmentId',
+    'r.pathname===`/settings/providers`||r.pathname===`/settings/model-providers`?a?.environmentId');
+  settings = replaceOnce(settings, 'a=i===`/settings/providers`||i===`/settings/secrets`,',
+    'a=i===`/settings/model-providers`||i===`/settings/providers`||i===`/settings/secrets`,');
+  writeFileSync(settingsPath, settings);
+
+  const catalogPath = join(assets, 'settingsSearch-DjR_uMu-.js');
+  let catalog = readFileSync(catalogPath, 'utf8');
+  catalog = replaceOnce(catalog, '"/settings/providers":q(`Providers`),',
+    '"/settings/model-providers":q(`Model providers`),"/settings/providers":q(`Providers`),');
+  catalog = replaceOnce(catalog, 'heading:q(`Agents`),paths:[`/settings/providers`,',
+    'heading:q(`Agents`),paths:[...(typeof globalThis.t3Win7ModelConfig===`function`?[`/settings/model-providers`]:[]),`/settings/providers`,');
+  writeFileSync(catalogPath, catalog);
+  patchAgentModelRows(scratch);
 }
+
+const modelProvidersPage = `function T3Win7ModelProvidersPage(){
+  const {environment} = jt();
+  const primary = ye();
+  const translate = useT3Win7Locale();
+  let content;
+  if (!environment) {
+    content = $.jsx('p', {className: 'text-sm text-muted-foreground', children: translate('Connect an environment to set up model providers.')});
+  } else if (typeof window.t3Win7ModelConfig !== 'function') {
+    content = $.jsx('p', {className: 'text-sm text-muted-foreground', children: translate('Model provider settings are unavailable on this device.')});
+  } else if (environment.environmentId === primary && environment.entry.target._tag === 'PrimaryConnectionTarget') {
+    content = $.jsx(T3Win7ModelConfig, {environmentId: environment.environmentId}, environment.environmentId);
+  } else {
+    content = $.jsx(T3Win7RemoteModelProviders, {environment}, environment.environmentId);
+  }
+  return $.jsx(Et, {className: '@container/providers gap-8', children: content});
+}
+
+function T3Win7RemoteModelProviders({environment}){
+  const id = environment.environmentId;
+  const session = fe(id);
+  const settings = Se(id);
+  const allowedDrivers = Ge(id)?.limits?.providers?.allowedDrivers;
+  const translate = useT3Win7Locale();
+  const operateAccess = Ke({session: session.data, isPending: session.isPending, hasError: session.hasError});
+  const access = Xe({connectionPhase: environment.connection.phase, hasServerConfig: environment.serverConfig !== null, operateAccess});
+  if (access.kind === 'loading') return $.jsx(Dn, {environment, access});
+  if (access.kind !== 'editable' || (allowedDrivers && !allowedDrivers.includes('claudeAgent'))) {
+    return $.jsx('p', {className: 'text-sm text-muted-foreground', children: translate('Model provider settings are unavailable on this device.')});
+  }
+  return $.jsx(T3Win7ModelConfig, {environmentId: id, remoteInstances: settings.providerInstances ?? {}});
+}`;

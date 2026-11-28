@@ -21,6 +21,14 @@ export function patchServerPowerShell(scratch) {
   const maintenanceCommand = '[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); Get-CimInstance Win32_Process | Select-Object -ExpandProperty CommandLine';
   // Win7 的 CIM 查询无法读取进程，使用本机 WMIC 并保留原有失败处理。
   const win7MaintenanceCommand = String.raw`[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); & "$env:SystemRoot\System32\wbem\wmic.exe" process get CommandLine /value; exit $LASTEXITCODE`;
+  const inhibitorEntry = 'function inhibitorCommand(platform, serverPid) {';
+  const nativeInhibitor = [
+    inhibitorEntry,
+    '\tif (platform === "win32" && win7ServerPowerShell) return {',
+    '\t\tcommand: NodePath.join(NodePath.dirname(process.execPath), "T3 Code Launcher.exe"),',
+    '\t\targs: ["--keep-awake", String(serverPid)]',
+    '\t};',
+  ].join('\n');
   const modules = [
     ['serviceLauncher-CrRAwlOG.mjs', [
       ['windows ? "powershell.exe" : "ps"', `windows ? ${powerShellCommand} : "ps"`],
@@ -29,7 +37,7 @@ export function patchServerPowerShell(scratch) {
       [`return ${browserCommand};`, `return win7ServerPowerShell ?? ${browserCommand};`],
     ]],
     ['server-hANTJVk5.mjs', [
-      [`command: ${systemPowerShell},`, `command: ${powerShellCommand},`],
+      [inhibitorEntry, nativeInhibitor],
     ]],
     ['ManagedEndpointRuntime-BwLSmT4D.mjs', [
       [shellCandidates, 'const WINDOWS_SHELL_CANDIDATES = win7ServerPowerShell ? [win7ServerPowerShell] : ["pwsh.exe", "powershell.exe"];'],

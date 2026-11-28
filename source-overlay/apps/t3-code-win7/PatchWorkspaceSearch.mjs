@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { patchChineseLocale } from './PatchChineseLocale.mjs';
 import { repackAsar } from './RepackAsar.mjs';
 
 export function patchWorkspaceSearch(scratch) {
@@ -31,5 +32,6 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const asar = await import(pathToFileURL(asarModule).href);
   asar.extractAll(archive, scratch);
   patchWorkspaceSearch(scratch);
+  patchChineseLocale(scratch);
   await repackAsar(asar, archive, scratch, output);
 }

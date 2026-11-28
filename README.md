@@ -2,6 +2,8 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [日本語](README.ja.md)
 
+[Download v0.1.0-rc.2 for Windows 7 SP1 x64](https://github.com/sunnyforestlab/codex-t3-code-win7/releases/tag/v0.1.0-rc.2)
+
 This community port brings the **T3 Code 0.1.10 desktop app and Codex CLI 0.171.0 backend** to **Windows 7 SP1 x64**. In T3's Model configuration panel, you can add a model provider, select a model, and ask Codex to run commands and edit project files in the sandbox. The desktop app's local proxy supports two streaming interfaces. It can forward Responses requests directly or translate them to Chat Completions and convert the replies and tool calls back to the format Codex uses.
 
 **To our knowledge, this is the earliest documented port to pass runtime validation of Codex’s classic elevated sandbox (`elevated`) on Windows 7 SP1 x64.** All eight targeted checks passed in a virtual machine. Codex used a dedicated restricted account to write inside the workspace and was blocked from writing to a test directory outside it. The checks also covered Chinese input in the interactive terminal, network policy, child process cleanup after cancellation or timeout, and sandbox installation, removal, and reinstallation. The historical r05 candidate used the same sandbox runtime files as the tested build, so those results also apply to r05.
@@ -18,8 +20,8 @@ This community port brings the **T3 Code 0.1.10 desktop app and Codex CLI 0.171.
 **One installer for T3 Code and Codex CLI.** The Windows 7 SP1 x64 installer contains the ported T3 desktop app and server, Codex CLI, the sandbox service, and Windows 7-compatible builds of Electron, PowerShell, and the search tools. See [Package availability](#package-availability) for the current release status.
 
 1. **Install.** Run the EXE and grant administrator access when Windows prompts you. The installer deploys the bundled components, registers the Codex sandbox service, and creates a Start Menu shortcut.
-2. **Launch.** Open **T3 Code Win7** from the Start Menu. The r05 test on Windows 7 SP1 x64 verified that a standard user could start installation, obtain administrator approval, and open the welcome screen from the shortcut as a standard user.
-3. **Connect a model.** For a custom model, open **Settings → Providers → Model configuration** and enter a reachable endpoint, the model ID, and any API key your provider requires. Save the configuration and select the model to start a conversation. Codex is included. If you choose local DeepSeek Harness or remote Claude Code, install it separately in the corresponding environment.
+2. **Launch.** Open **Codex T3 Win 7** from the Start Menu. The desktop opens directly without a separate console window.
+3. **Connect a model.** Open **Settings → Model providers**. Use **Official** to sign in with ChatGPT or use an OpenAI API key. Add your own endpoints under **Third-party providers**. The chat picker shows one Codex entry with models grouped by source.
 
 ## Get the source
 

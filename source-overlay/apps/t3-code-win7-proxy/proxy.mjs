@@ -96,10 +96,18 @@ export function createResponsesHandler(resolveRoute) {
         }
         return;
       }
-      // 原生 Responses 保留请求的工具、历史、推理等字段，并沿用相同的鉴权和取消机制。
-      const payload = native && body.stream === undefined ? { ...body, stream: true } : body;
-      const response = await requestUpstream(route.upstream, converted?.request ?? payload, abort.signal, route.apiKey);
+      // 某些兼容 Responses 的路由会因 Codex 的可选缓存提示拒绝请求。
+      // 自定义 Codex 供应商仍转发会话历史、工具和其他请求字段。
+      if (native) {
+        if (body.stream === undefined) body.stream = true;
+        if (route.omitPromptCacheKey) delete body.prompt_cache_key;
+      }
+      const response = await requestUpstream(route.upstream, converted?.request ?? body, abort.signal, route.apiKey);
       const status = response.statusCode;
+      const requestId = response.headers["x-request-id"] ?? response.headers["x-oai-request-id"];
+      if (typeof requestId === "string" && /^[\w.-]{1,128}$/.test(requestId)) {
+        res.setHeader("x-request-id", redact(requestId));
+      }
       if (status < 200 || status >= 300) {
         const payload = await readJson(response, 64 * 1024).catch(() => null);
         if (abort.signal.aborted) return;

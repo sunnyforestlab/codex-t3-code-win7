@@ -1,7 +1,10 @@
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { patchDesktopStartup } from './PatchDesktopFirstRun.mjs';
 import { patchModelConfigDesktop } from './PatchModelConfig.mjs';
+import { patchProductDesktop } from './PatchProductBranding.mjs';
+import { patchT3DesktopUpdates } from './PatchT3Updates.mjs';
 import { repackAsar } from './RepackAsar.mjs';
 
 const [asarModule, archive, scratch, output, resourceMonitor] = process.argv.slice(2);
@@ -72,9 +75,13 @@ for (const root of ['windowsRoot', 'root']) {
   const systemPowerShell = root + ' ? `${' + root + '}\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe` : "powershell.exe"';
   replaceOnce(systemPowerShell, `win7DesktopPowerShell ?? (${systemPowerShell})`);
 }
-writeFileSync(main, patched);
+writeFileSync(main, patchT3DesktopUpdates(patchDesktopStartup(patchProductDesktop(scratch, patched))));
 
 patchModelConfigDesktop(scratch);
+copyFileSync(
+  new URL('./assets/t3-code-win7.ico', import.meta.url),
+  join(scratch, 'apps/desktop/prod-resources/icon.ico'),
+);
 if (resourceMonitor) {
   copyFileSync(resourceMonitor, join(scratch, 'apps/desktop/prod-resources/resource-monitor/t3-resource-monitor.exe'));
 }

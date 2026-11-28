@@ -1,9 +1,13 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
+import { createServer, get as httpGet } from 'node:http';
+import { get as httpsGet } from 'node:https';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { homedir } from 'node:os';
+import { isAbsolute, join } from 'node:path';
+import { createInterface } from 'node:readline';
 import { createResponsesHandler } from '../t3-code-win7-proxy/proxy.mjs';
 
 const providerIdPattern = /^chat-[a-f0-9]{32}$/;
@@ -12,6 +16,85 @@ const endpointPaths = new Map([
   ['chat-completions', '/chat/completions'],
   ['responses', '/responses'],
 ]);
+const maxModelResponseBytes = 2 * 1024 * 1024;
+const maxDiscoveredModels = 1000;
+const officialId = 'codex';
+const officialApiBase = 'https://api.openai.com/v1';
+const officialAccountBase = 'https://chatgpt.com/backend-api/';
+const officialAccountArgs = [
+  '-c', 'model_provider="openai"',
+  '-c', 'forced_login_method="chatgpt"',
+  '-c', `chatgpt_base_url=${JSON.stringify(officialAccountBase)}`,
+];
+const officialEnvironmentNames = ['OPENAI_API_KEY', 'CODEX_API_KEY', 'OPENAI_BASE_URL', 'ACCESS_TOKEN',
+  'T3CODE_CODEX_LAUNCH_ARGS', 'CODEX_LOGIN_ISSUER', 'T3_WIN7_OFFICIAL_CONNECTION_REVISION'];
+
+// Inverse of the T3 tokenizeCliArgs double-quoted argument rules.
+export function quoteCodexLaunchArg(arg) {
+  return `"${arg.replace(/[\\"]/gu, '\\$&')}"`;
+}
+
+function openOfficialCodex(home) {
+  const environment = { ...process.env, CODEX_HOME: home };
+  for (const name of officialEnvironmentNames) delete environment[name];
+  const child = spawn(join(process.resourcesPath, 'runtime', 'bin', 'codex.exe'),
+    ['app-server', ...officialAccountArgs], {
+      cwd: home, env: environment, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'],
+    });
+  const lines = createInterface({ input: child.stdout });
+  const pending = new Map();
+  let id = 0;
+  let loginNotification;
+  function fail() {
+    for (const complete of pending.values()) complete(false);
+  }
+  child.on('error', fail);
+  child.on('exit', fail);
+  child.stdin.on('error', fail);
+  lines.on('line', (line) => {
+    let message;
+    try { message = JSON.parse(line); } catch { return; }
+    if (message.method === 'account/login/completed') loginNotification = message.params;
+    pending.get(message.id)?.(!message.error, message.result);
+  });
+  const request = (method, params) => new Promise((resolve, reject) => {
+    const requestId = ++id;
+    const timer = setTimeout(() => pending.get(requestId)?.(false), 15000);
+    pending.set(requestId, (ok, result) => {
+      clearTimeout(timer);
+      pending.delete(requestId);
+      if (ok) resolve(result);
+      else reject(new ModelConfigError('officialConnectionFailed'));
+    });
+    child.stdin.write(JSON.stringify({ id: requestId, method, params }) + '\n');
+  });
+  return {
+    request,
+    completed: () => loginNotification,
+    initialize: async () => {
+      await request('initialize', { clientInfo: { name: 'codex-t3-win7', version: '1' } });
+      child.stdin.write('{"method":"initialized"}\n');
+    },
+    close() { fail(); lines.close(); child.kill(); },
+  };
+}
+
+async function officialCodexModels(client) {
+  const models = new Set();
+  let cursor;
+  const seenCursors = new Set();
+  do {
+    const result = await client.request('model/list', { cursor, includeHidden: false, limit: 100 });
+    for (const entry of result?.data ?? []) {
+      const model = entry.model ?? entry.id;
+      if (validText(model, 256)) models.add(model);
+    }
+    cursor = result?.nextCursor;
+    if (seenCursors.has(cursor)) break;
+    seenCursors.add(cursor);
+  } while (cursor && models.size < maxDiscoveredModels);
+  return [...models].slice(0, maxDiscoveredModels);
+}
 
 class ModelConfigError extends Error {
   constructor(code) {
@@ -24,35 +107,126 @@ function validText(value, length) {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= length && !/[\x00-\x1f\x7f]/u.test(value);
 }
 
+function optionalText(value, length, error) {
+  if (value === undefined || value === '') return '';
+  if (!validText(value, length)) throw new ModelConfigError(error);
+  return value.trim();
+}
+
+function normalizeWebsite(value) {
+  const website = optionalText(value, 2048, 'invalidWebsite');
+  if (!website) return '';
+  try {
+    const url = new URL(website);
+    if ((url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password) {
+      return url.href;
+    }
+  } catch {
+    // Invalid addresses are reported with the same form error as unsupported schemes.
+  }
+  throw new ModelConfigError('invalidWebsite');
+}
+
+function parseUpstream(address, protocol) {
+  const endpoint = endpointPaths.get(protocol);
+  if (!endpoint) throw new ModelConfigError('invalidProtocol');
+  const invalidEndpoint = protocol === 'responses' ? 'invalidResponsesEndpoint' : 'invalidChatEndpoint';
+  if (!validText(address, 2048)) throw new ModelConfigError(invalidEndpoint);
+  let upstream;
+  try {
+    upstream = new URL(address);
+  } catch {
+    throw new ModelConfigError(invalidEndpoint);
+  }
+  const loopback = upstream.hostname === '127.0.0.1' || upstream.hostname === '[::1]';
+  if ((upstream.protocol !== 'https:' && !(upstream.protocol === 'http:' && loopback)) ||
+      upstream.username || upstream.password || upstream.search || upstream.hash) {
+    throw new ModelConfigError(invalidEndpoint);
+  }
+  const path = upstream.pathname.replace(/\/$/u, '');
+  if (path.endsWith('/v1')) {
+    upstream.pathname = path + endpoint;
+  } else if (!upstream.pathname.endsWith(endpoint)) {
+    throw new ModelConfigError(invalidEndpoint);
+  }
+  return upstream;
+}
+
+function displayUpstream(address, protocol) {
+  const upstream = new URL(address);
+  const endpoint = endpointPaths.get(protocol);
+  if (upstream.pathname.endsWith('/v1' + endpoint)) {
+    upstream.pathname = upstream.pathname.slice(0, -endpoint.length);
+  }
+  return upstream.href;
+}
+
 function normalizeProvider(input) {
   if (!validText(input.name, 100)) throw new ModelConfigError('invalidName');
   const target = input.target ?? 'codex';
   if (target !== 'codex' && target !== 'dsh') throw new ModelConfigError('invalidTarget');
   // 旧版只支持 Chat，保留已有 ID、密钥和 Codex 家目录。
   const protocol = input.protocol === undefined ? 'chat-completions' : input.protocol;
-  const endpoint = endpointPaths.get(protocol);
-  if (!endpoint) throw new ModelConfigError('invalidProtocol');
-  const invalidEndpoint = protocol === 'responses' ? 'invalidResponsesEndpoint' : 'invalidChatEndpoint';
-  if (!validText(input.upstream, 2048)) throw new ModelConfigError(invalidEndpoint);
-  let upstream;
-  try {
-    upstream = new URL(input.upstream);
-  } catch {
-    throw new ModelConfigError(invalidEndpoint);
-  }
-  const loopback = upstream.hostname === '127.0.0.1' || upstream.hostname === '[::1]';
-  if ((upstream.protocol !== 'https:' && !(upstream.protocol === 'http:' && loopback)) ||
-      upstream.username || upstream.password || upstream.search || upstream.hash ||
-      !upstream.pathname.endsWith(endpoint)) {
-    throw new ModelConfigError(invalidEndpoint);
-  }
+  const upstream = parseUpstream(input.upstream, protocol);
   if (!Array.isArray(input.models) || input.models.length < 1 || input.models.length > 100 ||
       input.models.some((model) => !validText(model, 256))) {
     throw new ModelConfigError('invalidModels');
   }
   const models = [...new Set(input.models.map((model) => model.trim()))];
-  return { name: input.name.trim(), protocol, upstream: upstream.href, models,
+  const defaultModel = input.defaultModel ?? models[0];
+  if (!models.includes(defaultModel)) throw new ModelConfigError('invalidDefaultModel');
+  const note = optionalText(input.note, 240, 'invalidNote');
+  const website = normalizeWebsite(input.website);
+  return { name: input.name.trim(), protocol, upstream: upstream.href, models, defaultModel,
+    ...(note ? { note } : {}), ...(website ? { website } : {}),
     ...(target === 'dsh' ? { target } : {}) };
+}
+
+async function requestModels(url, apiKey, signal) {
+  const get = url.protocol === 'https:' ? httpsGet : httpGet;
+  const started = performance.now();
+  const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(8000)]);
+  try {
+    const response = await new Promise((resolve, reject) => {
+      get(url, {
+        signal: requestSignal,
+        agent: false,
+        headers: { accept: 'application/json', ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
+      }, resolve).once('error', reject);
+    });
+    const elapsedMs = Math.max(1, Math.round(performance.now() - started));
+    // Node's HTTP client returns redirects as responses and never forwards the key to Location.
+    if (response.statusCode !== 200) {
+      response.destroy();
+      if (response.statusCode === 401 || response.statusCode === 403) throw new ModelConfigError('modelListAuthFailed');
+      if (response.statusCode === 404 || response.statusCode === 405) throw new ModelConfigError('modelListUnavailable');
+      throw new ModelConfigError('modelListFailed');
+    }
+    let size = 0;
+    const chunks = [];
+    for await (const chunk of response) {
+      size += chunk.length;
+      if (size > maxModelResponseBytes) throw new ModelConfigError('modelListInvalid');
+      chunks.push(chunk);
+    }
+    let data;
+    try {
+      ({ data } = JSON.parse(Buffer.concat(chunks).toString('utf8')));
+    } catch {
+      throw new ModelConfigError('modelListInvalid');
+    }
+    if (!Array.isArray(data)) throw new ModelConfigError('modelListInvalid');
+    const unique = new Set();
+    for (const row of data) {
+      if (!validText(row?.id, 256) || (apiKey && row.id.includes(apiKey))) continue;
+      unique.add(row.id.trim());
+      if (unique.size > maxDiscoveredModels) break;
+    }
+    return { elapsedMs, models: [...unique].slice(0, maxDiscoveredModels), truncated: unique.size > maxDiscoveredModels };
+  } catch (error) {
+    if (error instanceof ModelConfigError) throw error;
+    throw new ModelConfigError(requestSignal.aborted ? 'modelListTimedOut' : 'modelListFailed');
+  }
 }
 
 async function writeAtomically(path, value) {
@@ -65,8 +239,9 @@ async function writeAtomically(path, value) {
   }
 }
 
-function publicProfile({ id, name, protocol, upstream, models, credential, target }) {
-  return { id, name, protocol, upstream, models, hasKey: Boolean(credential),
+function publicProfile({ id, name, protocol, upstream, models, defaultModel, credential, target, note, website }) {
+  return { id, name, protocol, upstream: displayUpstream(upstream, protocol), models, defaultModel, hasKey: Boolean(credential),
+    ...(note ? { note } : {}), ...(website ? { website } : {}),
     ...(target ? { target } : {}) };
 }
 
@@ -89,9 +264,24 @@ function codexCatalog(models) {
   };
 }
 
-export async function createModelConfigRuntime(root, safeStorage, findHarness = installedHarness) {
+function modelsInDefaultOrder({ defaultModel, models }) {
+  return [defaultModel, ...models.filter((model) => model !== defaultModel)];
+}
+
+export async function createModelConfigRuntime(root, safeStorage, findHarness = installedHarness, officialRuntime = {}) {
   await mkdir(root, { recursive: true });
   const store = join(root, 'providers.json');
+  const officialStore = join(root, 'official.json');
+  let official = JSON.parse(await readFile(officialStore, 'utf8').catch((error) => {
+    if (error.code === 'ENOENT') return '{"mode":"account","models":[]}';
+    throw error;
+  }));
+  const accountHome = officialRuntime.accountHome ?? process.env.CODEX_HOME;
+  const builtinCatalog = officialRuntime.catalog ?? new URL('../../codex-rs/models-manager/models.json', import.meta.url);
+  const openCodex = officialRuntime.openCodex ?? openOfficialCodex;
+  const requestOfficialModels = officialRuntime.requestModels ?? requestModels;
+  let accountStatus = 'unknown';
+  let login;
   const homeRoot = join(root, 'codex-homes');
   const persisted = await readFile(store, 'utf8').catch((error) => {
     if (error.code === 'ENOENT') return '[]';
@@ -118,7 +308,7 @@ export async function createModelConfigRuntime(root, safeStorage, findHarness = 
     }
     void handler(req, res);
   });
-  server.listen(0, '127.0.0.1');
+  server.listen(official.port ?? 0, '127.0.0.1');
   await once(server, 'listening');
   const { port } = server.address();
 
@@ -132,17 +322,153 @@ export async function createModelConfigRuntime(root, safeStorage, findHarness = 
   const patchFor = (id) => join(harnessHomeFor(id), 't3-provider.patch.yml');
   const routeBase = (id) => `http://127.0.0.1:${port}${routeFor(id)}`;
 
-  function routeConfig(profile) {
-    const { upstream, protocol, models, credential } = profile;
-    const url = new URL(upstream);
+  function rejectProxyLoop(url) {
     if (url.hostname === '127.0.0.1' && Number(url.port || 80) === port) {
       throw new ModelConfigError('proxyLoop');
     }
+  }
+
+  const decrypt = (credential) => credential
+    ? safeStorage.decryptString(Buffer.from(credential, 'base64'))
+    : undefined;
+
+  const officialRoute = () => `${routeFor(officialId)}/responses`;
+  const officialCatalog = join(root, 'official-api-models.json');
+  if (/^[a-f0-9]{48}$/u.test(official.routeToken ?? '')) routeTokens.set(officialId, official.routeToken);
+
+  function officialProfile() {
+    return {
+      mode: official.mode,
+      endpoint: officialApiBase,
+      models: official.models,
+      hasKey: Boolean(official.credential),
+      accountStatus,
+      loginPending: Boolean(login),
+      configured: Boolean(official.managedLaunchArgs),
+    };
+  }
+
+  async function apiCatalog() {
+    const { models } = JSON.parse(await readFile(builtinCatalog, 'utf8'));
+    return models.filter((model) => model.visibility === 'list' && model.supported_in_api === true);
+  }
+
+  async function syncOfficialRoute(profile) {
+    if (profile.mode === 'api' && profile.credential) {
+      const models = (await apiCatalog()).filter((model) => profile.models.includes(model.slug));
+      await writeAtomically(officialCatalog, JSON.stringify({ models }));
+      routes.set(officialRoute(), {
+        upstream: new URL(officialApiBase + '/responses'),
+        protocol: 'responses',
+        models: profile.models,
+        apiKey: decrypt(profile.credential),
+      });
+    } else {
+      routes.delete(officialRoute());
+    }
+  }
+
+  async function writeOfficial(profile) {
+    await syncOfficialRoute(profile);
+    try {
+      await writeAtomically(officialStore, JSON.stringify(profile));
+    } catch (error) {
+      await syncOfficialRoute(official);
+      throw error;
+    }
+    official = profile;
+  }
+
+  function officialInstance(profile, current) {
+    const args = profile.mode === 'api' ? [
+      '-c', 'model_provider="t3win7_official_api"',
+      '-c', `model_catalog_json=${JSON.stringify(officialCatalog)}`,
+      '-c', `model_providers.t3win7_official_api.name="OpenAI API"`,
+      '-c', `model_providers.t3win7_official_api.base_url=${JSON.stringify(routeBase(officialId))}`,
+      '-c', 'model_providers.t3win7_official_api.wire_api="responses"',
+      '-c', 'model_providers.t3win7_official_api.requires_openai_auth=false',
+      '-c', 'model_providers.t3win7_official_api.supports_websockets=false',
+    ] : officialAccountArgs;
+    const managedLaunchArgs = args.map(quoteCodexLaunchArg).join(' ');
+    const existingArgs = current?.config?.launchArgs?.trim() ?? '';
+    const previousArgs = official.managedLaunchArgs;
+    const userArgs = previousArgs && existingArgs.endsWith(previousArgs)
+      ? existingArgs.slice(0, -previousArgs.length).trimEnd()
+      : existingArgs;
+    profile.managedLaunchArgs = managedLaunchArgs;
+    const environment = (current?.environment ?? []).filter((entry) =>
+      !officialEnvironmentNames.includes(entry.name.toUpperCase()));
+    return {
+      ...current,
+      driver: 'codex',
+      displayName: current?.displayName || 'Codex',
+      enabled: true,
+      config: {
+        ...current?.config,
+        setupMode: current?.config?.setupMode ?? 'existing',
+        homePath: current?.config?.homePath || accountHome,
+        launchArgs: [userArgs, managedLaunchArgs].filter(Boolean).join(' '),
+        customModels: profile.models,
+      },
+      environment: [...environment, ...officialEnvironmentNames.map((name) => ({
+        name,
+        value: name === 'T3_WIN7_OFFICIAL_CONNECTION_REVISION' ? profile.revision : '',
+        sensitive: false,
+      }))],
+    };
+  }
+
+  function officialHome(current) {
+    const configured = current?.config?.shadowHomePath?.trim() || current?.config?.homePath?.trim();
+    if (!configured) return accountHome;
+    const expanded = configured === '~' ? homedir() : /^~[/\\]/u.test(configured)
+      ? join(homedir(), configured.slice(2)) : configured;
+    if (!isAbsolute(expanded)) throw new ModelConfigError('officialConnectionFailed');
+    return expanded;
+  }
+
+  function cancelOfficialLogin() {
+    if (!login) return;
+    clearTimeout(login.timer);
+    login.client.close();
+    login = undefined;
+  }
+
+  async function usingOfficialCodex(home, fn) {
+    if (!home) throw new ModelConfigError('officialConnectionFailed');
+    await mkdir(home, { recursive: true });
+    const client = openCodex(home);
+    try {
+      await client.initialize();
+      return await fn(client);
+    } finally {
+      client.close();
+    }
+  }
+
+  async function refreshOfficialAccount(home, queryModels) {
+    return usingOfficialCodex(home, async (client) => {
+      const { account } = await client.request('account/read', {});
+      accountStatus = account?.type === 'chatgpt' ? 'connected' : 'disconnected';
+      return accountStatus === 'connected' && queryModels ? officialCodexModels(client) : [];
+    });
+  }
+
+  async function fetchOfficialApiModels(key) {
+    const result = await requestOfficialModels(new URL(officialApiBase + '/models'), key, diagnostics.signal);
+    const allowed = new Set(result.models);
+    return (await apiCatalog()).map((model) => model.slug).filter((model) => allowed.has(model));
+  }
+
+  function routeConfig({ upstream, protocol, models, credential, target }) {
+    const url = new URL(upstream);
+    rejectProxyLoop(url);
     return {
       upstream: url,
       protocol,
       models,
-      apiKey: credential ? safeStorage.decryptString(Buffer.from(credential, 'base64')) : undefined,
+      apiKey: decrypt(credential),
+      omitPromptCacheKey: target !== 'dsh' && protocol === 'responses',
     };
   }
 
@@ -156,9 +482,9 @@ export async function createModelConfigRuntime(root, safeStorage, findHarness = 
           api: 'openai-responses',
           apiKeyEnv: 'T3_WIN7_DSH_PROXY_KEY',
           baseURL: routeBase(profile.id),
-          models: profile.models.map((id) => ({ id })),
+          models: modelsInDefaultOrder(profile).map((id) => ({ id })),
         } } } },
-        { id: 'acp', config: { provider, model: profile.models[0] } },
+        { id: 'acp', config: { provider, model: profile.defaultModel } },
       ];
       // JSON 数组也是 YAML，可避免模型 ID、路径或 Unicode 的手写转义。
       await writeAtomically(patchFor(profile.id), JSON.stringify(patch));
@@ -167,10 +493,10 @@ export async function createModelConfigRuntime(root, safeStorage, findHarness = 
     const home = homeFor(profile.id);
     const catalog = join(home, 'models.json');
     await mkdir(home, { recursive: true });
-    await writeAtomically(catalog, JSON.stringify(codexCatalog(profile.models)));
+    await writeAtomically(catalog, JSON.stringify(codexCatalog(modelsInDefaultOrder(profile))));
     // 此目录属于独立实例，原版 Codex 的配置、登录和历史目录继续沿用。
     const config = [
-      `model = ${JSON.stringify(profile.models[0])}`,
+      `model = ${JSON.stringify(profile.defaultModel)}`,
       'model_provider = "t3_chat_bridge"',
       `model_catalog_json = ${JSON.stringify(catalog)}`,
       '',
@@ -205,6 +531,7 @@ export async function createModelConfigRuntime(root, safeStorage, findHarness = 
   }
 
   try {
+    await syncOfficialRoute(official);
     for (const profile of providers.values()) {
       await publishHome(profile);
       routes.set(`${routeFor(profile.id)}/responses`, routeConfig(profile));
@@ -221,14 +548,145 @@ export async function createModelConfigRuntime(root, safeStorage, findHarness = 
     pending = job.catch(() => {});
     return job;
   };
+  const diagnostics = new AbortController();
+  let checkingModels = false;
+  let officialRollback;
+
+  async function draftOfficial(next, current) {
+    if (officialRollback) throw new ModelConfigError('officialConnectionFailed');
+    const operationId = randomUUID();
+    next.revision = operationId;
+    const instance = officialInstance(next, current);
+    const previous = official;
+    await writeOfficial(next);
+    officialRollback = { previous, operationId };
+    return { id: officialId, instance, operationId };
+  }
+
+  async function inspectModels(action, payload) {
+    if (checkingModels) throw new ModelConfigError('modelListBusy');
+    if (!payload || typeof payload !== 'object') throw new ModelConfigError('operationFailed');
+    const { id, protocol, apiKey, clearKey } = payload;
+    const old = id && providers.get(id);
+    if (id && !old) throw new ModelConfigError('providerMissing');
+    if (apiKey !== undefined && apiKey !== '' && !validText(apiKey, 4096)) {
+      throw new ModelConfigError('invalidKey');
+    }
+    const url = parseUpstream(payload.upstream, protocol);
+    rejectProxyLoop(url);
+    // Only an unchanged, validated upstream can reuse the credential for its sibling endpoint.
+    const key = clearKey ? undefined : apiKey?.trim() ||
+      (url.href === old?.upstream ? decrypt(old.credential) : undefined);
+    url.pathname = url.pathname.slice(0, -endpointPaths.get(protocol).length) + '/models';
+    checkingModels = true;
+    try {
+      const result = await requestModels(url, key, diagnostics.signal);
+      return action === 'testEndpoint' ? { elapsedMs: result.elapsedMs } : result;
+    } finally {
+      checkingModels = false;
+    }
+  }
 
   return {
-    close() { server.closeAllConnections(); server.close(); },
+    close() { diagnostics.abort(); cancelOfficialLogin(); server.closeAllConnections(); server.close(); },
     command(action, payload) {
+      if (action === 'fetchModels' || action === 'testEndpoint') return inspectModels(action, payload);
       return serialize(async () => {
         switch (action) {
+          case 'officialStatus':
+            if (login?.client.completed()) {
+              accountStatus = login.client.completed()?.success ? 'connected' : 'disconnected';
+              cancelOfficialLogin();
+            }
+            return officialProfile();
+          case 'officialInspect':
+            if (!login) await refreshOfficialAccount(officialHome(payload?.current), false);
+            return officialProfile();
+          case 'officialStartLogin': {
+            cancelOfficialLogin();
+            const home = officialHome(payload?.current);
+            if (!home || !officialRuntime.openBrowser) throw new ModelConfigError('officialConnectionFailed');
+            await mkdir(home, { recursive: true });
+            const client = openCodex(home);
+            try {
+              await client.initialize();
+              const result = await client.request('account/login/start', { type: 'chatgpt' });
+              const url = new URL(result.authUrl);
+              if (url.origin !== 'https://auth.openai.com' || url.username || url.password) {
+                throw new ModelConfigError('officialConnectionFailed');
+              }
+              await officialRuntime.openBrowser(url.href);
+              login = { client, timer: setTimeout(cancelOfficialLogin, 300000) };
+              return officialProfile();
+            } catch (error) {
+              client.close();
+              throw error;
+            }
+          }
+          case 'officialRevealKey':
+            return decrypt(official.credential) ?? '';
+          case 'officialCancelLogin':
+            cancelOfficialLogin();
+            return officialProfile();
+          case 'officialApply': {
+            if (officialRollback) throw new ModelConfigError('officialConnectionFailed');
+            const { mode, apiKey, current } = payload ?? {};
+            if (mode !== 'account' && mode !== 'api') throw new ModelConfigError('officialConnectionFailed');
+            cancelOfficialLogin();
+            const next = { mode, credential: official.credential, models: [], port: official.port,
+              routeToken: official.routeToken };
+            if (mode === 'api') {
+              if (apiKey && !validText(apiKey, 4096)) throw new ModelConfigError('invalidKey');
+              const key = apiKey ? apiKey.trim() : decrypt(next.credential);
+              if (!key) throw new ModelConfigError('invalidKey');
+              if (apiKey) {
+                if (!safeStorage.isEncryptionAvailable()) throw new ModelConfigError('encryptionUnavailable');
+                next.credential = safeStorage.encryptString(key).toString('base64');
+              }
+              next.models = await fetchOfficialApiModels(key);
+              routeFor(officialId);
+              next.port = port;
+              next.routeToken = routeTokens.get(officialId);
+              if (next.models.length === 0) throw new ModelConfigError('officialNoModels');
+            } else {
+              next.models = await refreshOfficialAccount(officialHome(current), true);
+              if (accountStatus !== 'connected') throw new ModelConfigError('officialSignInRequired');
+            }
+            return draftOfficial(next, current);
+          }
+          case 'officialFinish':
+            if (officialRollback && payload?.operationId === officialRollback.operationId) {
+              if (!payload.success) await writeOfficial(officialRollback.previous);
+              officialRollback = undefined;
+            }
+            return officialProfile();
+          case 'officialRefresh': {
+            if (officialRollback) throw new ModelConfigError('officialConnectionFailed');
+            const current = payload?.current;
+            let models;
+            if (official.mode === 'account') {
+              models = await refreshOfficialAccount(officialHome(current), true);
+              if (accountStatus !== 'connected') throw new ModelConfigError('officialSignInRequired');
+            } else {
+              const key = decrypt(official.credential);
+              if (!key) throw new ModelConfigError('invalidKey');
+              models = await fetchOfficialApiModels(key);
+              if (models.length === 0) throw new ModelConfigError('officialNoModels');
+            }
+            return draftOfficial({ ...official, models }, current);
+          }
           case 'list':
             return [...providers.values()].map(publicProfile);
+          case 'revealKey': {
+            if (!payload || typeof payload !== 'object') throw new ModelConfigError('operationFailed');
+            const { id, upstream, protocol } = payload;
+            const profile = providers.get(id);
+            if (!profile) throw new ModelConfigError('providerMissing');
+            if (protocol !== profile.protocol || parseUpstream(upstream, protocol).href !== profile.upstream) {
+              throw new ModelConfigError('operationFailed');
+            }
+            return decrypt(profile.credential) ?? '';
+          }
           case 'save': {
             const { id: oldId, apiKey, clearKey } = payload;
             const old = oldId && providers.get(oldId);
@@ -277,7 +735,7 @@ export async function createModelConfigRuntime(root, safeStorage, findHarness = 
                 driver: 'codex',
                 displayName: saved.name,
                 enabled: true,
-                config: { setupMode: 'existing', homePath: homeFor(id), customModels: saved.models },
+                config: { setupMode: 'existing', homePath: homeFor(id), customModels: modelsInDefaultOrder(saved) },
               },
             };
           }
@@ -305,13 +763,10 @@ async function installedHarness() {
   const require = createRequire(import.meta.url);
   // Electron 的 fs 把 .asar 视为虚拟目录。验证落盘的安装文件时使用原始文件系统。
   const disk = require(process.versions.electron ? 'original-fs' : 'node:fs').promises;
-  const roots = [
-    process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, 'Programs'),
-    process.env.ProgramFiles,
-    process.env['ProgramFiles(x86)'],
-  ];
-  for (const root of new Set(roots)) {
-    if (!root) continue;
+  const { LOCALAPPDATA, ProgramFiles, ProgramW6432 } = process.env;
+  const roots = [LOCALAPPDATA && join(LOCALAPPDATA, 'Programs'), ProgramW6432,
+    ProgramFiles, process.env['ProgramFiles(x86)']];
+  for (const root of new Set(roots.filter(Boolean))) {
     const app = join(root, 'DeepSeek Harness');
     const executable = join(app, 'DeepSeek Harness.exe');
     const archive = join(app, 'resources', 'app.asar');
@@ -324,13 +779,15 @@ async function installedHarness() {
 }
 
 export async function installModelConfigRuntime(electron) {
-  const runtime = await createModelConfigRuntime(join(process.env.T3CODE_HOME, 'model-config'), electron.safeStorage);
+  const runtime = await createModelConfigRuntime(join(process.env.T3CODE_HOME, 'model-config'), electron.safeStorage,
+    installedHarness, { openBrowser: (url) => electron.shell.openExternal(url),
+      catalog: new URL('./codex-models.json', import.meta.url) });
   electron.ipcMain.handle(channel, (event, action, payload) => {
     const frame = event.senderFrame;
     const page = frame && new URL(frame.url);
     const route = page?.pathname === '/' ? page.hash.slice(1).split('?')[0] : page?.pathname;
     if (!frame || frame !== event.sender.mainFrame || page.protocol !== 't3code:' ||
-        page.host !== 'app' || route !== '/settings/providers') {
+        page.host !== 'app' || route !== '/settings/model-providers') {
       return { ok: false, code: 'desktopOnly' };
     }
     // Electron 的 IPC 异常会丢失自定义属性，返回标识由界面按当前语言显示。

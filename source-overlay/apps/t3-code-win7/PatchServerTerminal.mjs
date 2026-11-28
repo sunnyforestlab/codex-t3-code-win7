@@ -3,7 +3,15 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { patchModelConfigWeb } from './PatchModelConfig.mjs';
+import { patchCodexModelSources } from './PatchCodexModelSources.mjs';
+import { patchAgentUpdates } from './PatchAgentUpdates.mjs';
+import { patchChineseLocale } from './PatchChineseLocale.mjs';
 import { patchPortableHandoff } from './PatchPortableHandoff.mjs';
+import { patchProviderFailures } from './PatchProviderFailures.mjs';
+import { patchProductWeb } from './PatchProductBranding.mjs';
+import { patchT3ServerUpdates } from './PatchT3Updates.mjs';
+import { patchDesktopFirstRun } from './PatchDesktopFirstRun.mjs';
+import { patchRemainingLocale } from './PatchRemainingLocale.mjs';
 import { patchScheduledTask } from './PatchScheduledTask.mjs';
 import { patchServerBrowser } from './PatchServerBrowser.mjs';
 import { patchServerGitCheckout } from './PatchServerGitCheckout.mjs';
@@ -171,10 +179,22 @@ const win7WorktreeRemoval = [
 ].join('\n');
 const managedRuntime = worktreeText.replace(worktreeRemoval, win7WorktreeRemoval);
 writeFileSync(worktreeEntry, patchScheduledTask(scratch, patchServerGitCheckout(managedRuntime)));
-patchModelConfigWeb(scratch);
-patchWorkspaceSearch(scratch);
-// 便携包提供兼容浏览器时，才切换服务端的启动路径。
+// 浏览器补丁需要先验证尚未修改的服务端模块。
 if (browserOption === '--with-win7-chromium') patchServerBrowser(scratch);
+patchModelConfigWeb(scratch);
+patchChineseLocale(scratch);
+patchCodexModelSources(scratch);
+patchProviderFailures(scratch);
+patchRemainingLocale(scratch);
+patchProductWeb(scratch);
+patchWorkspaceSearch(scratch);
 patchServerPowerShell(scratch);
+patchAgentUpdates(scratch);
+patchT3ServerUpdates(scratch);
 patchPortableHandoff(scratch);
-await repackAsar(asar, archive, scratch, output);
+patchDesktopFirstRun(scratch);
+await repackAsar(asar, archive, scratch, output, new Set([
+  'node_modules/node-pty/prebuilds/win32-x64/conpty.pdb',
+  'node_modules/node-pty/prebuilds/win32-x64/conpty_console_list.pdb',
+  'node_modules/zod/src/v4/mini/tests/string.test.ts',
+]));
