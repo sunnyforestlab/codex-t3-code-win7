@@ -38,4 +38,4 @@ The three direct checks covered starting and stopping the Codex backend as a sta
 
 ## Package availability
 
-The initial release materials include source changes, Windows 7 patches, and build instructions. The installer and portable package will be available separately through GitHub Releases after they are rebuilt from the current source and pass privacy, third-party notice, and Windows 7 runtime checks. DeepSeek Harness is an optional, separate installation. ACP conversations and proxy routing with DeepSeek Harness on Windows 7 remain to be verified on the rebuilt package.
+The `v0.1.0-rc.1` installer candidate passed targeted checks on two Windows 7 SP1 x64 virtual machines. The checks covered directory selection, per-user and all-users shortcuts, first launch, uninstall, API key visibility, and Responses routing with controlled upstream errors. The public download is pending completion of the third-party notices and verification of the source used to build the installer. DeepSeek Harness is installed separately. Its Windows 7 ACP routing still needs separate validation.
