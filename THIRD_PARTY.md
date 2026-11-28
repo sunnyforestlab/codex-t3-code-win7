@@ -9,4 +9,4 @@
 
 二进制发行需要核对实际载荷对应的第三方声明。现有 r05 桌面候选中的 Electron/Chromium credits 为示例文件，须从对应的定制运行时构建生成完整声明并核对实际打入的依赖和 Win7 补丁。补齐声明后应重新计算发布摘要、校验载荷并复测安装、首次启动和卸载。
 
-启用服务端浏览器的构建还会携带社区 Chromium 160.0.8166.0。已从 `v0.1.0-rc.1` 候选实际随包的 `resources.pak` 提取该浏览器的 Credits 页面，可随发行附件提供。该页面覆盖浏览器内置声明，额外随包组件的声明另行核对。Electron 内嵌 Chromium 152 的定制构建声明仍待补齐。
+启用服务端浏览器的构建还会携带社区 Chromium 160.0.8166.0。[预发行版 `v0.1.0-rc.1`](https://github.com/sunnyforestlab/codex-t3-code-win7/releases/tag/v0.1.0-rc.1)的附件 `Chromium-160.0.8166.0-CREDITS.html` 提取自该版安装包内独立 Chromium 的 `resources.pak`。该页面覆盖浏览器内置声明，额外随包组件的声明另行核对。Electron 内嵌 Chromium 152 的定制构建声明仍待补齐。

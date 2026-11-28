@@ -38,4 +38,4 @@
 
 ## 安装包状态
 
-`v0.1.0-rc.1` 安装候选在两台 Windows 7 SP1 x64 虚拟机上通过了定向验收，覆盖安装目录选择、当前用户和所有用户快捷方式、首启、卸载、API Key 显隐，以及 Responses 转发和受控上游错误提示。安装包将在补齐第三方声明并核验对应构建源码后公开。DeepSeek Harness 需另行安装，其 Win7 ACP 转发仍待单独验收。
+`v0.1.0-rc.1` 安装候选在两台 Windows 7 SP1 x64 虚拟机上通过了定向验收，覆盖安装目录选择、当前用户和所有用户快捷方式、首启、卸载、API Key 显隐，以及 Responses 转发和受控上游错误提示。安装包见[预发行版 `v0.1.0-rc.1`](https://github.com/sunnyforestlab/codex-t3-code-win7/releases/tag/v0.1.0-rc.1)。发布页附有校验清单和独立 Chromium 声明，并说明 Electron 声明与构建源码的核对状态。DeepSeek Harness 需另行安装，其 Win7 ACP 转发仍待单独验收。
