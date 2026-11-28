@@ -10,7 +10,7 @@
 
 ## 本项目的主要改动
 
-- **按运行环境配置模型。** 在 T3 的 **设置 → 提供方 → 模型配置** 中填写上游地址、模型 ID 和可选 API 密钥。随包 Codex 和另行安装的 DeepSeek Harness 可配置本机代理，使用 Responses 直通或 Chat Completions 转换。对于已连接且运行 Claude Code 的远端 T3 环境，可在同一面板配置兼容 Anthropic Messages 的上游。[模型配置说明](source-overlay/apps/t3-code-win7/README.md#模型配置)
+- **按运行环境配置模型。** 在 **设置 → 模型供应商** 管理连接。随包 Codex 和另行安装的 DeepSeek Harness 可配置本机代理，使用 Responses 直通或 Chat Completions 转换。对于已连接且运行 Claude Code 的远端 T3 环境，可在同一页面配置兼容 Anthropic Messages 的上游。[模型供应商说明](source-overlay/apps/t3-code-win7/README.md#模型供应商)
 - **文本会话交接。** 用 `T3.cmd thread export` 将已结束的文本会话导出为 JSON，再用 `T3.cmd thread import` 在另一台机器或目标项目中导入并续聊。交接保留会话标题、消息和顺序。
 - **Win7 桌面、服务和工具兼容。** 适配 Electron 的资源加载、集成终端的 WinPTY 和 PowerShell 路径、Git 工作树切换、工作区文件搜索，以及浏览器和 HTML 预览所需的运行时。修复桌面诊断页的资源采样。
 - **Codex 后端与安装。** 适配独立 CLI、经典控制台 TUI 和后台控制通道。为 Win7 接入 Codex 沙箱服务，提供 NSIS 安装版和便携版的构建入口。
@@ -40,4 +40,4 @@
 
 ## 安装包状态
 
-`v0.1.0-rc.1` 安装候选在两台 Windows 7 SP1 x64 虚拟机上通过了定向验收，覆盖安装目录选择、当前用户和所有用户快捷方式、首启、卸载、API Key 显隐，以及 Responses 转发和受控上游错误提示。安装包见[预发行版 `v0.1.0-rc.1`](https://github.com/sunnyforestlab/codex-t3-code-win7/releases/tag/v0.1.0-rc.1)。发布页附有校验清单和独立 Chromium 声明，并说明 Electron 声明与构建源码的核对状态。DeepSeek Harness 需另行安装，其 Win7 ACP 转发仍待单独验收。
+[预发行版 v0.1.0-rc.2](https://github.com/sunnyforestlab/codex-t3-code-win7/releases/tag/v0.1.0-rc.2) 在两台 Windows 7 SP1 x64 虚拟机上通过覆盖升级和全新安装。验收覆盖旧供应商迁移、同名模型分别路由到两个受控端点、原生文件夹选择和卸载。官方认证使用受控凭据测试。发布页附更新说明、校验清单和独立 Chromium 声明。

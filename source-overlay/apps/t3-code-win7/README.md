@@ -23,7 +23,7 @@ pnpm --dir $tool --ignore-workspace add --ignore-scripts --save-exact '@electron
 
 需要图形安装器时，用 NSIS 3.04 和已生成的便携 ZIP 构建。**Codex T3 Win 7** 由 [sunnyforestlab](https://github.com/sunnyforestlab) 打包维护。安装目录默认为 `%ProgramFiles%\Codex T3 Win 7`，可从「浏览」选用 Program Files 下的新子目录。沙箱服务在受保护的程序目录中运行。
 
-安装器创建桌面和开始菜单快捷方式，打开时后台设置随包 Codex 的运行环境。首次启动直接进入主界面。内置 Codex 使用独立的 `%LOCALAPPDATA%\T3 Code Win7\codex`，使用官方服务时需要在该目录下完成 Codex 登录。
+安装器创建桌面和开始菜单快捷方式，打开时后台设置随包 Codex 的运行环境。首次启动直接进入主界面。内置 Codex 使用独立的 `%LOCALAPPDATA%\T3 Code Win7\codex`，可在「设置 → 模型供应商 → 官方」连接官方服务。
 
 检测到旧版时，安装器询问是否先卸载。覆盖安装或卸载遇到正在运行的应用或随包工具时，选择确认会终止这些进程，再继续操作。应用数据会保留。
 
