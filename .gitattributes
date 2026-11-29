@@ -1,0 +1,9 @@
+# Preserve newlines in T3 patch inputs embedded verbatim in ASAR files.
+/source-overlay/apps/t3-code-win7/Codex*.js text eol=lf
+/source-overlay/apps/t3-code-win7/*.mjs text eol=lf
+/source-overlay/apps/t3-code-win7/McpElicitation*.js text eol=lf
+/source-overlay/apps/t3-code-win7/ModelConfigPanel.js text eol=crlf
+/source-overlay/apps/t3-code-win7/ModelConfigRuntime.mjs text eol=crlf
+/source-overlay/apps/t3-code-win7/PatchModelConfig.mjs text eol=crlf
+/source-overlay/apps/t3-code-win7/PatchWin7ActionLocale.mjs -text !eol
+/source-overlay/apps/t3-code-win7-proxy/proxy.mjs text eol=lf

@@ -89,10 +89,10 @@ try {
         if ($name -notin @('winpty-agent', 'winpty')) { continue }
         $objects = Join-Path $outputRoot "obj\$name"
         New-Item -ItemType Directory -Force -Path $objects | Out-Null
-        $sources = @([regex]::Matches($target.Groups[2].Value, "'([^']+\.cc)'") | ForEach-Object { Join-Path $source $_.Groups[1].Value })
+        $sources = @([regex]::Matches($target.Groups[2].Value, "'([^']+\.cc)'") | ForEach-Object { $_.Groups[1].Value })
         if ($sources.Count -eq 0) { throw "上游未提供 $name 的源码清单。" }
         # 静态 CRT 与 Win7 子系统版本，不改变系统 PATH 或 DSH 黄金样本。
-        $arguments = @('/nologo', '/std:c++14', '/utf-8', '/EHsc', '/O2', '/MT', '/DUNICODE', '/D_UNICODE', '/DNOMINMAX', '/D_WIN32_WINNT=0x0601', '/DWINVER=0x0601', "/I$source\include", "/I$gen", "/Fo$objects\")
+        $arguments = @('/nologo', '/std:c++14', '/utf-8', '/EHsc', '/O2', '/MT', '/DUNICODE', '/D_UNICODE', '/DNOMINMAX', '/D_WIN32_WINNT=0x0601', '/DWINVER=0x0601', '/Iinclude', '/Igen', "/Fo$objects\", '/experimental:deterministic', "/pathmap:$source=/src/winpty")
         if ($name -eq 'winpty') {
             $arguments += @('/LD', '/DCOMPILING_WINPTY_DLL', "/Fe$bin\winpty.dll")
             $artifact = Join-Path $bin 'winpty.dll'
@@ -102,8 +102,11 @@ try {
         }
         $arguments += $sources
         $arguments += @('/link', '/SUBSYSTEM:CONSOLE,6.01', 'advapi32.lib', 'user32.lib', 'shell32.lib')
-        & cl.exe @arguments 2>&1 | Tee-Object -FilePath $log -Append
-        if ($LASTEXITCODE -ne 0) { throw "$name 编译失败，日志：$log" }
+        Push-Location -LiteralPath $source
+        try {
+            & cl.exe @arguments 2>&1 | Tee-Object -FilePath $log -Append
+            if ($LASTEXITCODE -ne 0) { throw "$name 编译失败，日志：$log" }
+        } finally { Pop-Location }
         & dumpbin.exe /nologo /imports $artifact | Set-Content -LiteralPath (Join-Path $logs "$name-local-imports.txt")
         if ($LASTEXITCODE -ne 0) { throw "$name 导入表读取失败。" }
         $built += [ordered]@{ file = $artifact; sha256 = (Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash.ToLowerInvariant() }
@@ -115,6 +118,7 @@ try {
         patchSha256 = (Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.ToLowerInvariant()
         agentPatchSha256 = (Get-FileHash -LiteralPath $agentPatch -Algorithm SHA256).Hash.ToLowerInvariant()
         targetPatchSha256 = (Get-FileHash -LiteralPath $targetPatch -Algorithm SHA256).Hash.ToLowerInvariant()
+        buildScriptSha256 = (Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash.ToLowerInvariant()
         patchedAgentLfSha256 = $baseline.patchedAgentLfSha256
         compiler = (Get-Item (Get-Command cl.exe).Source).VersionInfo.FileVersion
         builtAt = [DateTimeOffset]::Now.ToString('o')

@@ -1,12 +1,13 @@
 [CmdletBinding()]
 param(
-    [string]$DshBaseline = 'D:\DSH-win7\baseline\0.2.2-rc.1-win7.1',
+    [Parameter(Mandatory)][string]$DshBaseline,
     [string]$Installer,
     [string]$SevenZip = 'C:\Program Files\7-Zip\7z.exe',
     [string]$AsarModule,
-    [string]$DshImportPatch = 'D:\DSH-win7\src\0.2.2-rc.1\dsh-win7\scripts\patch-imports.ps1',
+    [Parameter(Mandatory)][string]$DshImportPatch,
     [string]$CodexBin,
     [string]$Win7ChromiumArchive,
+    [string]$Net35WindowsDirectory = $env:WINDIR,
     [switch]$Zip
 )
 
@@ -150,6 +151,7 @@ if ($CodexBin) {
 
     # 后台 daemon 用 Codex 自带的安装流程复制整套运行时，并检查标准子目录。
     $runtime = Split-Path -Parent $runtimeBin
+    $null = & (Join-Path $PSScriptRoot 'ComputerUse/Build.ps1') -OutputDirectory (Join-Path $runtime 'computer-use') -Net35WindowsDirectory $Net35WindowsDirectory
     $codexResources = Join-Path $runtime 'codex-resources'
     New-Item -ItemType Directory -Path $codexResources | Out-Null
     foreach ($helper in @('codex-command-runner.exe', 'codex-windows-sandbox-setup.exe')) {

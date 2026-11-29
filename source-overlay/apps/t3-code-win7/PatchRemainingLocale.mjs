@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { patchAppearanceBrowserWorktreesLocale } from './PatchAppearanceBrowserWorktreesLocale.mjs';
 import { patchSettingsLocale } from './PatchSettingsLocale.mjs';
 
 const main = 'main-fgzYaqEM.js';
@@ -30,6 +31,18 @@ const translations = {
   'Start without a project': '不选项目，直接开始',
   'Thinking': '思考中',
   'Thought': '已思考',
+  'You': '你',
+  'now': '刚刚',
+  'Regenerating title': '正在重新生成标题',
+  'Use {theme} light mode': '使用「{theme}」的浅色模式',
+  'Use {theme} dark mode': '使用「{theme}」的深色模式',
+  'Use for light mode only': '仅用于浅色模式',
+  'Use for dark mode only': '仅用于深色模式',
+  'Request': '等待处理',
+  'Woke': '已恢复',
+  'Failed': '失败',
+  'Limited': '受限',
+  'Toggle Sidebar': '切换侧边栏',
   'Working for ': '已运行 ',
   'Working...': '正在生成…',
   'Setting up worktree…': '正在准备工作树…',
@@ -47,6 +60,7 @@ const translations = {
   'Checked unavailable': '检查时间不可用',
   'Checked ': '已检查 · ',
   'Sign in to T3 Connect': '登录 T3 Connect',
+  'Retry T3 Connect': '重试连接 T3 Connect',
 };
 
 const label = (source) => `T3Win7LocaleText(${JSON.stringify(source)})`;
@@ -90,6 +104,19 @@ export function patchRemainingLocale(scratch) {
     replace('className:`size-3`}),`Settle`', `className:\`size-3\`}),${label('Settle')}`);
     replace('className:`size-3.5`}),`Settle`', `className:\`size-3.5\`}),${label('Settle')}`);
     replace('children:`Sign in to T3 Connect`', `children:${label('Sign in to T3 Connect')}`);
+    replace('children:`Regenerating title`', `children:${label('Regenerating title')}`, 2);
+    replace('className:`size-3`}),De.label]}', 'className:`size-3`}),T3Win7LocaleText(De.label)]}');
+    replace('role:`status`,children:De.label', 'role:`status`,children:T3Win7LocaleText(De.label)');
+    replace('className:`size-4`}),De.label,ye===', 'className:`size-4`}),T3Win7LocaleText(De.label),ye===');
+    replace('function J2(e){let t=(0,Q.c)(11),{label:n,activeModes:r,onSelectMode:i,previews:a}=e,o;if(t[0]!==r||t[1]!==n||t[2]!==i||t[3]!==a){let e;t[5]!==r||t[6]!==n||t[7]!==i?',
+      'function J2(e){const translate=useT3Win7Locale();let t=(0,Q.c)(13),{label:n,activeModes:r,onSelectMode:i,previews:a}=e,o;if(t[11]!==translate||t[0]!==r||t[1]!==n||t[2]!==i||t[3]!==a){let e;t[12]!==translate||t[5]!==r||t[6]!==n||t[7]!==i?');
+    replace('"aria-label":`Use ${n} ${t} mode`', '"aria-label":translate(t===`light`?"Use {theme} light mode":"Use {theme} dark mode").replace("{theme}",()=>n)');
+    replace('children:t===`light`?`Use for light mode only`:`Use for dark mode only`',
+      'children:translate(t===`light`?"Use for light mode only":"Use for dark mode only")');
+    replace('t[8]=e):e=t[8],o=a.map(e),t[0]=r,t[1]=n,t[2]=i,t[3]=a,t[4]=o',
+      't[8]=e,t[12]=translate):e=t[8],o=a.map(e),t[0]=r,t[1]=n,t[2]=i,t[3]=a,t[4]=o,t[11]=translate');
+    replace('function uV(e){let t=(0,Q.c)(3),n=LN(),r;return t[0]!==n||t[1]!==e.timestamp?(r=e.timestamp===null?null:lV(Jd(e.timestamp,Date.parse(`${n}:00.000Z`))),t[0]=n,t[1]=e.timestamp,t[2]=r):r=t[2],r}',
+      'function uV(e){const t=useT3Win7Locale(),n=LN();if(e.timestamp===null)return null;const value=lV(Jd(e.timestamp,Date.parse(`${n}:00.000Z`)));return value===`now`?t(value):value}');
   });
 
   edit('NoProjectsHero-CphUbPc8.js', (replace) => {
@@ -99,6 +126,10 @@ export function patchRemainingLocale(scratch) {
       replace('}),`' + caption + '`]}', `}),${label(caption)}]}`);
     }
   });
+
+  edit('sidebar-CS_nclfl.js', (replace) => {
+    replace('className:`sr-only`,children:`Toggle Sidebar`', `className:\`sr-only\`,children:${label('Toggle Sidebar')}`);
+  });
   edit('_chat-DP8lnLFE.js', (replace) => {
     const breadcrumb = 'const t3Win7T=useT3Win7Locale();let t=(0,Q.c)(82),{activeThreadEnvironmentId:n,activeThreadId:r,activeThreadTitle:i,';
     replace(breadcrumb, breadcrumb.replace('activeThreadTitle:i,', 'activeThreadTitle:rawTitle,'));
@@ -107,6 +138,8 @@ export function patchRemainingLocale(scratch) {
     replace('`Open composer to compact and send`:`Send message`,Do=', '`Open composer to compact and send`:t3Win7T("Send message"),Do=');
   });
   edit('useTimelineFollow-LhvEtkdi.js', (replace) => {
+    replace('(0,$.jsx)(mg,{children:`You`})', `(0,$.jsx)(mg,{children:${label('You')}})`);
+    replace('children:T?M:w.guestName===void 0?`You`:', `children:T?M:w.guestName===void 0?${label('You')}:`);
     replace('c=i?`Setting up worktree…`:o?', `c=i?${label('Setting up worktree…')}:o?`);
     replace('children:[`Working for `,', `children:[${label('Working for ')},`);
     replace('}):`Working...`,t[0]=o', `}):${label('Working...')},t[0]=o`);
@@ -132,6 +165,7 @@ export function patchRemainingLocale(scratch) {
   });
   edit('T3ConnectSidebarSignIn-dmlJG9Lv.js', (replace) => {
     replace('children:`Sign in to T3 Connect`', `children:${label('Sign in to T3 Connect')}`);
+    replace('children:`Retry T3 Connect`', `children:${label('Retry T3 Connect')}`);
   });
   edit('zh-P9d3p48U.js', (replace) => {
     replace('`Working 分区`', '`进行中分区`');
@@ -142,4 +176,5 @@ export function patchRemainingLocale(scratch) {
     replace(';export{', `;Object.assign(T,${JSON.stringify(catalog)});export{`);
   });
   patchSettingsLocale(assets);
+  patchAppearanceBrowserWorktreesLocale(assets);
 }

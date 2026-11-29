@@ -2,6 +2,7 @@ import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { patchDesktopStartup } from './PatchDesktopFirstRun.mjs';
+import { patchAttachmentPickerDesktop } from './PatchAttachmentPicker.mjs';
 import { patchModelConfigDesktop } from './PatchModelConfig.mjs';
 import { patchProductDesktop } from './PatchProductBranding.mjs';
 import { patchT3DesktopUpdates } from './PatchT3Updates.mjs';
@@ -78,6 +79,7 @@ for (const root of ['windowsRoot', 'root']) {
 writeFileSync(main, patchT3DesktopUpdates(patchDesktopStartup(patchProductDesktop(scratch, patched))));
 
 patchModelConfigDesktop(scratch);
+patchAttachmentPickerDesktop(scratch);
 copyFileSync(
   new URL('./assets/t3-code-win7.ico', import.meta.url),
   join(scratch, 'apps/desktop/prod-resources/icon.ico'),

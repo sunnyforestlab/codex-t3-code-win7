@@ -88,7 +88,29 @@ export function createResponsesHandler(resolveRoute) {
         if (native && body.stream !== undefined && body.stream !== true) {
           throw new Error("Only streaming Responses requests are supported");
         }
-        if (!native) converted = toChatRequest(body, model);
+        let effort;
+        if (route.configuredCodex) {
+          const reasoning = route.modelReasoning && Object.hasOwn(route.modelReasoning, model)
+            ? route.modelReasoning[model] : undefined;
+          const selected = body.reasoning?.effort;
+          if (reasoning) {
+            if (selected === 't3-win7-ultra') effort = 'ultra';
+            else if (selected !== 't3-win7-auto') effort = selected ?? reasoning.defaultEffort ?? undefined;
+            if (effort !== undefined && !reasoning.efforts.includes(effort)) {
+              throw new Error('The reasoning effort is not configured for the selected model');
+            }
+            if (native && effort !== undefined) body.reasoning = { ...body.reasoning, effort };
+          }
+          if (native && effort === undefined && isObject(body.reasoning) &&
+              (reasoning || selected === 't3-win7-auto' || selected === 't3-win7-ultra')) {
+            delete body.reasoning.effort;
+            if (Object.keys(body.reasoning).length === 0) delete body.reasoning;
+          }
+        }
+        if (!native) {
+          converted = toChatRequest(body, model);
+          if (effort !== undefined) converted.request.reasoning_effort = effort;
+        }
       } catch (error) {
         if (!abort.signal.aborted) {
           if (error instanceof BodyTooLarge) res.setHeader("connection", "close");

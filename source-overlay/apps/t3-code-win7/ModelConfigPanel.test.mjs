@@ -35,7 +35,7 @@ test('官方已保存的 Key 只在点击显示时读取，隐藏后清除输入
       useRef: (current) => ({ current }),
       useEffect: (effect) => { if (!mounted) effect(); },
     },
-    window: { async t3Win7ModelConfig(action) {
+    window: { addEventListener() {}, removeEventListener() {}, async t3Win7ModelConfig(action) {
       calls.push(action);
       if (action === 'officialInspect') return { ok: true, value: { mode: 'api', models: [], hasKey: true } };
       assert.equal(action, 'officialRevealKey');

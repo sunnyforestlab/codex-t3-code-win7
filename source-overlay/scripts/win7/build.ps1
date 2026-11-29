@@ -48,12 +48,13 @@ function Copy-WinptyRuntime {
     $patchHash = (Get-FileHash -LiteralPath (Join-Path $vendorRoot 'restricted-pipes.patch') -Algorithm SHA256).Hash
     $agentPatchHash = (Get-FileHash -LiteralPath (Join-Path $vendorRoot 'agent-job.patch') -Algorithm SHA256).Hash
     $targetPatchHash = (Get-FileHash -LiteralPath (Join-Path $vendorRoot 'target-suspended.patch') -Algorithm SHA256).Hash
+    $buildScriptHash = (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'build-winpty.ps1') -Algorithm SHA256).Hash
     $valid = $false
     if (Test-Path -LiteralPath $manifestPath) {
         $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
         $valid = $manifest.sourceCommit -eq $winptyBaseline.commit -and
             $manifest.patchSha256 -ieq $patchHash -and $manifest.agentPatchSha256 -ieq $agentPatchHash -and
-            $manifest.targetPatchSha256 -ieq $targetPatchHash -and $manifest.artifacts.Count -eq 2
+            $manifest.targetPatchSha256 -ieq $targetPatchHash -and $manifest.buildScriptSha256 -ieq $buildScriptHash -and $manifest.artifacts.Count -eq 2
         foreach ($artifact in $manifest.artifacts) {
             if (-not (Test-Path -LiteralPath $artifact.file) -or (Get-FileHash -LiteralPath $artifact.file -Algorithm SHA256).Hash -ine $artifact.sha256) { $valid = $false }
         }
@@ -159,10 +160,21 @@ try {
     # Win7 没有预编译标准库，沿用 DSH 的固定工具链 + build-std 路线。
     $env:RUSTC_BOOTSTRAP = '1'
     $env:RUSTFLAGS = '-C target-feature=+crt-static -C link-arg=/STACK:8388608 -C link-arg=/SUBSYSTEM:CONSOLE,6.01'
-    $env:CFLAGS_x86_64_win7_windows_msvc = '-DCURL_ENABLE_NTLM'
+    $env:CFLAGS_x86_64_win7_windows_msvc = "-DCURL_ENABLE_NTLM /experimental:deterministic /pathmap:$projectRoot=/src/codex"
     $env:CARGO_PROFILE_DEV_DEBUG = '0'
     $env:CARGO_PROFILE_RELEASE_DEBUG = '0'
     $env:CARGO_TARGET_DIR = Join-Path $outputRoot 'target'
+    $rustFlags = $env:RUSTFLAGS.Split(' ')
+    $pathMappings = [ordered]@{}
+    $pathMappings[$projectRoot] = '/src/codex'
+    $pathMappings[$sysroot] = '/src/rust'
+    $pathMappings[$env:CARGO_HOME.TrimEnd('\', '/')] = '/src/cargo'
+    $pathMappings[$env:CARGO_TARGET_DIR] = '/build/codex'
+    foreach ($entry in $pathMappings.GetEnumerator()) {
+        $rustFlags += "--remap-path-prefix=$($entry.Key)=$($entry.Value)"
+        $rustFlags += "--remap-path-prefix=$($entry.Key.Replace('\', '/'))=$($entry.Value)"
+    }
+    $env:CARGO_ENCODED_RUSTFLAGS = $rustFlags -join [char]31
     if ($Action -in @('V8Test', 'CodeMode', 'CodeModeTest')) {
         # 校验上游沙箱版库及匹配绑定，仅替换 Win7 缺失的强随机数对象；实机结果另行记录。
         $v8Json = & python.exe (Join-Path $PSScriptRoot 'prepare-v8.py')
@@ -178,6 +190,9 @@ try {
     # 依赖只取锁定 commit，避免为 V8/Chromium 下载完整历史；不影响上游仓库历史。
     $cargoCommand = if ($Action -in @('PtyTest', 'ComTest', 'SandboxTest', 'ProcessTest', 'TokenTest', 'WinptyTest', 'FileSystemTest', 'UdsTest', 'V8Test', 'CodeModeTest')) { 'test' } else { 'build' }
     $cargoArguments = @($cargoCommand, '--target', $baseline.rustTarget, '-Z', 'build-std=std,panic_abort', '-Z', 'git=shallow-deps', '--jobs', "$Jobs")
+    # In the debug-profile deliverable, embed age's translations instead of resolving the build machine's source directory at run time.
+    $cargoArguments += @('--config', 'profile.dev.package.age.debug-assertions=false',
+        '--config', 'profile.dev.package.rust-embed.debug-assertions=false')
     if ($Action -eq 'Probe') {
         $cargoArguments += @('--manifest-path', (Join-Path $PSScriptRoot 'probe\Cargo.toml'))
     } elseif ($Action -eq 'ComTest') {

@@ -7,6 +7,9 @@ const T3Win7ModelConfigText = {
     confirmRemove: (name) => `Delete provider “${name}”?`,
     removeDetails: 'The saved API settings and model entries will be deleted. Conversation history will remain. To continue a conversation that used this provider, select another provider.',
     name: 'Name',
+    chooseAvatar: 'Choose provider avatar',
+    defaultAvatar: 'Use name initials',
+    genericAvatar: 'Generic provider',
     namePlaceholder: 'e.g. Company provider',
     note: 'Notes',
     notePlaceholder: 'e.g. Company account (optional)',
@@ -35,6 +38,14 @@ const T3Win7ModelConfigText = {
     optionalKey: 'Optional',
     clearKey: 'Clear the saved API key',
     models: 'Model list',
+    reasoning: 'Reasoning effort',
+    reasoningFor: (model) => `Reasoning effort for ${model}`,
+    searchReasoning: 'Search reasoning levels…',
+    noReasoningMatches: 'No matching levels.',
+    defaultEffort: 'Default effort',
+    automaticEffort: 'Automatic',
+    invalidModelReasoning: 'Select a valid default reasoning level from the enabled levels.',
+    invalidAvatar: 'Select a built-in provider avatar.',
     fetchModels: 'Fetch model list',
     manualAdd: 'Add manually',
     modelId: 'Model IDs (one per line)',
@@ -84,6 +95,9 @@ const T3Win7ModelConfigText = {
     confirmRemove: (name) => `删除供应商「${name}」？`,
     removeDetails: '将删除已保存的 API 配置和模型项。会话记录会保留。要继续使用过此供应商的会话，请选择其他供应商。',
     name: '名称',
+    chooseAvatar: '选择供应商头像',
+    defaultAvatar: '使用名称首字',
+    genericAvatar: '通用供应商',
     namePlaceholder: '例如：公司专用供应商',
     note: '备注',
     notePlaceholder: '例如：公司专用账号（可选）',
@@ -112,6 +126,14 @@ const T3Win7ModelConfigText = {
     optionalKey: '可选',
     clearKey: '清除已保存的 API 密钥',
     models: '模型列表',
+    reasoning: '思考等级',
+    reasoningFor: (model) => `${model} 的思考等级`,
+    searchReasoning: '搜索思考等级…',
+    noReasoningMatches: '没有匹配的等级。',
+    defaultEffort: '默认等级',
+    automaticEffort: '自动',
+    invalidModelReasoning: '请从已启用的思考等级中选择有效的默认等级。',
+    invalidAvatar: '请选择内置供应商头像。',
     fetchModels: '获取模型列表',
     manualAdd: '手动添加',
     modelId: '模型 ID（每行一个）',
@@ -154,6 +176,71 @@ const T3Win7ModelConfigText = {
     operationFailed: '模型配置未能完成此操作，请重试。',
   },
 };
+
+const T3Win7ProviderAvatars = [
+  { id: 'openai', label: 'OpenAI' },
+  { id: 'anthropic', label: 'Claude' },
+  { id: 'google', label: 'Gemini' },
+  { id: 'openrouter', label: 'OpenRouter' },
+  { id: 'ollama', label: 'Ollama' },
+  { id: 'generic' },
+];
+
+const T3Win7ReasoningEfforts = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'];
+
+function T3Win7ProviderAvatar({ avatarId, name }) {
+  const icon = avatarId && Object.hasOwn(T3Win7ProviderIconById, avatarId) ? T3Win7ProviderIconById[avatarId] : undefined;
+  const initial = Array.from(name.trim())[0]?.toUpperCase() ?? '·';
+  return $.jsx('span', {
+    className: 'flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-background font-medium',
+    'aria-hidden': true,
+    children: icon ? $.jsx(icon, { className: 'size-5' })
+      : avatarId === 'google' ? $.jsx('img', { src: T3Win7GeminiIcon, alt: '', className: 'size-5 object-contain' })
+      : avatarId === 'generic' ? '◇' : initial,
+  });
+}
+
+function T3Win7ReasoningControl({ model, configuration, copy, disabled, onChange }) {
+  const [query, setQuery] = Q.useState('');
+  const { jsx, jsxs } = $;
+  const efforts = configuration?.efforts ?? [];
+  const defaultEffort = configuration?.defaultEffort ?? '';
+  const matches = T3Win7ReasoningEfforts.filter((effort) => effort.includes(query.trim().toLowerCase()));
+  const isRange = efforts.length > 1 && efforts.every((effort, index) =>
+    effort === T3Win7ReasoningEfforts[T3Win7ReasoningEfforts.indexOf(efforts[0]) + index]);
+  const summary = isRange ? `${efforts[0]} → ${efforts[efforts.length - 1]}` : efforts.join(', ');
+  return jsxs('details', {
+    className: 'min-w-44 rounded-md border border-border',
+    children: [
+      jsx('summary', { className: 'cursor-pointer px-2 py-1.5', 'aria-label': copy.reasoningFor(model), children: summary || copy.automaticEffort }),
+      jsxs('fieldset', {
+        className: 'grid gap-1 border-t border-border p-2',
+        disabled,
+        children: [
+          jsx('input', { type: 'search', className: 'rounded border border-input bg-background px-2 py-1',
+            'aria-label': copy.searchReasoning, placeholder: copy.searchReasoning, value: query,
+            onChange: (event) => setQuery(event.currentTarget.value),
+            onKeyDown: (event) => { if (event.key === 'Enter') event.preventDefault(); } }),
+          ...matches.map((effort) => jsxs('label', {
+            className: 'flex items-center gap-2 rounded px-1 py-0.5 hover:bg-muted',
+            children: [jsx('input', { type: 'checkbox', checked: efforts.includes(effort), onChange: (event) => {
+              const next = T3Win7ReasoningEfforts.filter((level) =>
+                level === effort ? event.currentTarget.checked : efforts.includes(level));
+              onChange({ efforts: next, defaultEffort: next.includes(defaultEffort) ? defaultEffort : null });
+            } }), effort],
+          }, effort)),
+          matches.length === 0 && jsx('span', { className: 'text-muted-foreground', children: copy.noReasoningMatches }),
+          jsxs('label', { className: 'mt-1 grid gap-1 border-t border-border pt-2', children: [copy.defaultEffort,
+            jsxs('select', { className: 'rounded border border-input bg-background px-2 py-1', value: defaultEffort,
+              onChange: (event) => onChange({ efforts, defaultEffort: event.currentTarget.value || null }),
+              children: [jsx('option', { value: '', children: copy.automaticEffort }),
+                ...efforts.map((effort) => jsx('option', { value: effort, children: effort }, effort))] }),
+          ] }),
+        ],
+      }),
+    ],
+  });
+}
 
 const T3Win7ModelConfigProtocols = {
   'chat-completions': { name: 'Chat Completions', path: '/chat/completions' },
@@ -249,11 +336,15 @@ const T3Win7OfficialCopy = {
   en: {
     official: 'Official', thirdParty: 'Third-party providers', account: 'ChatGPT account',
     api: 'OpenAI API key', current: 'Active connection', signIn: 'Sign in to ChatGPT',
-    signingIn: 'Complete sign-in in your browser.', cancel: 'Cancel sign-in',
+    signingIn: 'Waiting for authorization. Complete sign-in in your browser.', cancel: 'Cancel sign-in',
+    loginCancelled: 'Sign-in cancelled.',
+    signOut: 'Sign out of ChatGPT', signedIn: 'Signed in', signedOut: 'Signed out',
+    loginFailed: 'ChatGPT sign-in did not complete. Try again.', loginTimedOut: 'ChatGPT sign-in timed out. Try again.',
     useAccount: 'Use ChatGPT account', useApi: 'Use API key', refresh: 'Refresh models',
     models: 'Available models', none: 'No models available.', password: 'OpenAI API key',
     optional: 'Leave blank to use the saved key', show: 'Show API key', hide: 'Hide API key',
     officialSignInRequired: 'Sign in to ChatGPT first.',
+    officialSessionExpired: 'Your ChatGPT session expired. Sign in again.',
     officialConnectionFailed: 'Could not connect. Try again.',
     officialNoModels: 'The API key has no supported Codex models.',
     up: 'Move up', down: 'Move down',
@@ -261,11 +352,15 @@ const T3Win7OfficialCopy = {
   zh: {
     official: '官方', thirdParty: '第三方供应商', account: 'ChatGPT 账号',
     api: 'OpenAI API 密钥', current: '当前连接方式', signIn: '登录 ChatGPT',
-    signingIn: '请在浏览器中完成登录。', cancel: '取消登录',
+    signingIn: '等待授权。请在浏览器中完成登录。', cancel: '取消登录',
+    loginCancelled: '已取消登录。',
+    signOut: '退出 ChatGPT 登录', signedIn: '已登录', signedOut: '未登录',
+    loginFailed: 'ChatGPT 登录未完成，请重试。', loginTimedOut: 'ChatGPT 登录已超时，请重试。',
     useAccount: '使用 ChatGPT 账号', useApi: '使用 API 密钥', refresh: '刷新模型',
     models: '可用模型', none: '暂无可用模型。', password: 'OpenAI API 密钥',
     optional: '留空使用已保存的密钥', show: '显示 API 密钥', hide: '隐藏 API 密钥',
     officialSignInRequired: '请先登录 ChatGPT。',
+    officialSessionExpired: 'ChatGPT 登录已失效，请重新登录。',
     officialConnectionFailed: '连接失败，请重试。',
     officialNoModels: '该 API 密钥没有可用的 Codex 模型。',
     up: '上移', down: '下移',
@@ -285,18 +380,23 @@ function T3Win7OfficialModels({ environmentId, labels, errors }) {
   const [busy, setBusy] = Q.useState(false);
   const [message, setMessage] = Q.useState('');
   const busyRef = Q.useRef(false);
+  const loginCompletionHandled = Q.useRef(false);
   Q.useEffect(() => {
     let active = true;
-    api('officialInspect', { current }).then(
-      (result) => { if (active) setStatus(result); },
-      (error) => {
-        if (!active) return;
-        setMessage(error.message);
-        api('officialStatus').then((result) => { if (active) setStatus(result); }).catch(() => {});
-      },
-    );
-    return () => { active = false; };
-  }, []);
+    const inspect = () => {
+      api('officialInspect', { current }).then(
+        (result) => { if (active) setStatus(result); },
+        (error) => {
+          if (!active) return;
+          setMessage(error.message);
+          api('officialStatus').then((result) => { if (active) setStatus(result); }).catch(() => {});
+        },
+      );
+    };
+    inspect();
+    window.addEventListener('focus', inspect);
+    return () => { active = false; window.removeEventListener('focus', inspect); };
+  }, [current?.config?.homePath, current?.config?.shadowHomePath]);
 
   async function perform(fn) {
     if (busyRef.current) return;
@@ -329,22 +429,34 @@ function T3Win7OfficialModels({ environmentId, labels, errors }) {
   Q.useEffect(() => {
     if (!status?.loginPending) return;
     let active = true;
-    const timer = setInterval(async () => {
+    let timer;
+    const poll = async () => {
       try {
         const updated = await api('officialStatus');
         if (!active) return;
         setStatus(updated);
-        if (updated.loginPending) return;
-        clearInterval(timer);
-        if (updated.accountStatus === 'connected') void perform(() => apply('account'));
-        else setMessage('officialSignInRequired');
+        if (updated.loginPending) timer = setTimeout(poll, 1000);
       } catch (error) {
-        if (active) setMessage(error.message);
+        if (active) {
+          setMessage(error.message);
+          timer = setTimeout(poll, 1000);
+        }
       }
-    }, 1000);
-    return () => { active = false; clearInterval(timer); };
+    };
+    timer = setTimeout(poll, 1000);
+    return () => { active = false; clearTimeout(timer); };
   }, [status?.loginPending]);
 
+  Q.useEffect(() => {
+    if (status?.loginPending) loginCompletionHandled.current = false;
+    else if (status?.mode === 'account' && status?.loginOutcome === 'connected' && !loginCompletionHandled.current && !busy) {
+      loginCompletionHandled.current = true;
+      void perform(() => apply('account'));
+    }
+  }, [status?.loginPending, status?.loginOutcome, status?.mode, busy]);
+
+  const loginMessage = { failed: 'loginFailed', timedOut: 'loginTimedOut', cancelled: 'loginCancelled' }[status?.loginOutcome];
+  const messageKey = message || (status?.accountStatus === 'expired' ? 'officialSessionExpired' : loginMessage);
   const button = (text, onClick, disabled = false) => jsx(j, {
     size: 'sm', variant: 'outline', type: 'button', disabled: busy || disabled, onClick, children: text,
   });
@@ -356,14 +468,19 @@ function T3Win7OfficialModels({ environmentId, labels, errors }) {
       status && jsx('p', { className: 'font-medium', children: labels.current + ' · ' + labels[status.mode] }),
       jsxs('div', { className: 'space-y-3 border-b border-border pb-4', children: [
         jsx('h2', { className: 'font-medium', children: labels.account }),
+        ['connected', 'disconnected'].includes(status?.accountStatus) && jsx('p', {
+          role: 'status', children: status.accountStatus === 'connected' ? labels.signedIn : labels.signedOut,
+        }),
         status?.loginPending
           ? jsxs('div', { className: 'flex items-center gap-3', children: [
             jsx('p', { role: 'status', children: labels.signingIn }),
             button(labels.cancel, () => perform(async () => setStatus(await api('officialCancelLogin')))),
           ] })
           : jsxs('div', { className: 'flex flex-wrap gap-2', children: [
-            button(labels.signIn, () => perform(async () => setStatus(await api('officialStartLogin', { current })))),
-            status?.accountStatus === 'connected' && (status.mode !== 'account' || !status.configured) &&
+            status?.accountStatus === 'connected'
+              ? button(labels.signOut, () => perform(async () => setStatus(await api('officialLogout', { current }))))
+              : button(labels.signIn, () => perform(async () => setStatus(await api('officialStartLogin', { current })))),
+            status?.accountStatus === 'connected' && (status.mode !== 'account' || !status.configured || status.loginOutcome === 'connected') &&
               button(labels.useAccount, () => changeMode('account')),
           ] }),
       ] }),
@@ -400,8 +517,8 @@ function T3Win7OfficialModels({ environmentId, labels, errors }) {
           ? jsx('ul', { className: 'space-y-1 text-sm', children: status.models.map((model) => jsx('li', { children: model }, model)) })
           : jsx('p', { className: 'text-sm text-muted-foreground', children: labels.none }),
       ] }),
-      message && jsx('p', { role: 'alert', className: 'text-sm text-muted-foreground',
-        children: labels[message] ?? errors[message] ?? labels.officialConnectionFailed }),
+      messageKey && jsx('p', { role: 'status', className: 'text-sm text-muted-foreground',
+        children: labels[messageKey] ?? errors[messageKey] ?? labels.officialConnectionFailed }),
     ],
   });
 }
@@ -428,6 +545,7 @@ function T3Win7ModelConfig({ environmentId, remoteInstances }) {
   const [latency, setLatency] = Q.useState(null);
   const [catalog, setCatalog] = Q.useState(null);
   const [manualModel, setManualModel] = Q.useState(null);
+  const [showAvatars, setShowAvatars] = Q.useState(false);
   const busyRef = Q.useRef(false);
 
   Q.useEffect(() => {
@@ -447,9 +565,11 @@ function T3Win7ModelConfig({ environmentId, remoteInstances }) {
     setLatency(null);
     setCatalog(null);
     setManualModel(null);
+    setShowAvatars(false);
     setForm({
       id: provider?.id,
       name: provider?.name ?? '',
+      avatarId: provider?.avatarId ?? '',
       note: provider?.note ?? '',
       website: provider?.website ?? '',
       protocol: provider?.protocol ?? (remote ? 'messages' : 'chat-completions'),
@@ -457,6 +577,7 @@ function T3Win7ModelConfig({ environmentId, remoteInstances }) {
       binaryPath: provider?.binaryPath ?? '',
       upstream: provider?.upstream ?? '',
       models: provider?.models ?? [],
+      modelReasoning: provider?.modelReasoning ?? {},
       defaultModel: provider?.defaultModel ?? '',
       savedUpstream: provider?.upstream,
       savedProtocol: provider?.protocol,
@@ -485,11 +606,12 @@ function T3Win7ModelConfig({ environmentId, remoteInstances }) {
     event.preventDefault();
     hideKey();
     return perform(async () => {
-      const { hasKey, savedUpstream, savedProtocol, defaultModel, note, website, ...values } = form;
+      const { hasKey, savedUpstream, savedProtocol, defaultModel, note, website, modelReasoning, avatarId, ...values } = form;
       const profile = {
         ...values,
         ...(!remote && defaultModel ? { defaultModel } : {}),
-        ...(!remote ? { note: note.trim(), website: website.trim() } : {}),
+        ...(!remote ? { note: note.trim(), website: website.trim(), avatarId } : {}),
+        ...(!remote && form.target === 'codex' ? { modelReasoning } : {}),
       };
       if (remote) {
         const old = form.id && providers.find((entry) => entry.id === form.id);
@@ -522,9 +644,16 @@ function T3Win7ModelConfig({ environmentId, remoteInstances }) {
     setForm({
       ...form,
       models,
+      modelReasoning: Object.fromEntries(Object.entries(form.modelReasoning).filter(([model]) => models.includes(model))),
       defaultModel: models.includes(form.defaultModel) ? form.defaultModel : '',
     });
     setMessage('');
+  }
+
+  function updateModelReasoning(model, configuration) {
+    const modelReasoning = { ...form.modelReasoning, [model]: configuration };
+    if (configuration.efforts.length === 0) delete modelReasoning[model];
+    updateForm('modelReasoning', modelReasoning);
   }
 
   function moveModel(index, offset) {
@@ -601,7 +730,7 @@ function T3Win7ModelConfig({ environmentId, remoteInstances }) {
   }
 
   function field(label, key, options = {}) {
-    const { element = 'input', hint, action, end, ...attributes } = options;
+    const { element = 'input', hint, action, start, end, ...attributes } = options;
     const id = `t3-model-provider-${key}`;
     const input = jsx(element, {
       id,
@@ -616,7 +745,8 @@ function T3Win7ModelConfig({ environmentId, remoteInstances }) {
       children: [jsxs('div', {
         className: 'flex flex-wrap items-center justify-between gap-2',
         children: [jsx('label', { htmlFor: id, className: 'font-medium', children: label }), action],
-      }), end ? jsxs('div', { className: 'relative', children: [input, end] }) : input,
+      }), start ? jsxs('div', { className: 'flex items-center gap-2', children: [start, input] })
+        : end ? jsxs('div', { className: 'relative', children: [input, end] }) : input,
       hint && jsx('span', { className: 'text-xs text-muted-foreground', children: hint })],
     });
   }
@@ -665,18 +795,17 @@ function T3Win7ModelConfig({ environmentId, remoteInstances }) {
         ],
       }),
       ...providers.map((provider) => jsxs('div', {
-        className: 'flex items-start justify-between gap-4 border-t border-border py-3',
+        className: `flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-border px-3 py-2${form?.id === provider.id ? ' border-primary/50 bg-accent' : ''}`,
         children: [
-          jsxs('div', {
-            className: 'min-w-0 space-y-1',
+          jsxs('button', {
+            type: 'button', disabled: busy, onClick: () => open(provider),
+            className: 'flex min-w-0 flex-1 items-center gap-3 rounded-md text-left',
             children: [
-              jsx('p', { className: 'truncate font-medium', children: provider.name }),
-              provider.note && jsx('p', { className: 'break-words text-sm text-muted-foreground', children: provider.note }),
-              provider.website && jsx('a', { className: 'block break-all text-sm underline', href: provider.website,
-                target: '_blank', rel: 'noopener noreferrer', children: provider.website }),
-              jsx('p', { className: 'text-sm text-muted-foreground', children: T3Win7ModelConfigProtocols[provider.protocol].name }),
-              jsx('p', { className: 'break-all text-sm text-muted-foreground', children: provider.upstream }),
-              jsx('p', { className: 'break-all text-sm text-muted-foreground', children: provider.models.join(', ') }),
+              jsx(T3Win7ProviderAvatar, { avatarId: provider.avatarId, name: provider.name }),
+              jsxs('span', { className: 'grid min-w-0', children: [
+                jsx('span', { className: 'truncate font-medium', children: provider.name }),
+                jsx('span', { className: 'truncate text-sm text-muted-foreground', title: provider.upstream, children: provider.upstream }),
+              ] }),
             ],
           }),
           jsxs('div', {
@@ -695,8 +824,28 @@ function T3Win7ModelConfig({ environmentId, remoteInstances }) {
           jsxs('div', {
             className: 'grid gap-4 sm:grid-cols-2',
             children: [
-              field(copy.name, 'name', { required: true, maxLength: 100, placeholder: copy.namePlaceholder }),
+              field(copy.name, 'name', {
+                required: true, maxLength: 100, placeholder: copy.namePlaceholder,
+                start: !remote && jsx('button', { type: 'button', disabled: busy,
+                  className: 'shrink-0 rounded-md hover:bg-muted', title: copy.chooseAvatar,
+                  'aria-label': copy.chooseAvatar, 'aria-expanded': showAvatars, 'aria-controls': 't3-model-provider-avatars',
+                  onClick: () => setShowAvatars(!showAvatars),
+                  children: jsx(T3Win7ProviderAvatar, { avatarId: form.avatarId, name: form.name }),
+                }),
+              }),
               !remote && field(copy.note, 'note', { maxLength: 240, placeholder: copy.notePlaceholder }),
+            ],
+          }),
+          showAvatars && jsxs('fieldset', {
+            id: 't3-model-provider-avatars', disabled: busy, className: 'flex flex-wrap gap-2 rounded-md border border-border p-2',
+            children: [
+              jsx('legend', { className: 'px-1 text-sm font-medium', children: copy.chooseAvatar }),
+              ...[{ id: '', label: copy.defaultAvatar }, ...T3Win7ProviderAvatars].map(({ id, label }) => jsxs('button', {
+                type: 'button', 'aria-pressed': form.avatarId === id,
+                className: 'grid min-w-20 justify-items-center gap-1 rounded-md px-2 py-1 text-xs hover:bg-muted aria-pressed:bg-accent',
+                onClick: () => { updateForm('avatarId', id); setShowAvatars(false); },
+                children: [jsx(T3Win7ProviderAvatar, { avatarId: id, name: form.name }), label ?? copy.genericAvatar],
+              }, id)),
             ],
           }),
           !remote && field(copy.website, 'website', { type: 'url', maxLength: 2048, placeholder: copy.websitePlaceholder }),
@@ -827,21 +976,33 @@ function T3Win7ModelConfig({ environmentId, remoteInstances }) {
                   }),
                 ],
               }),
-              form.models.length > 0 && jsx('ul', {
-                className: 'divide-y divide-border rounded-md border border-border',
-                children: form.models.map((model, index) => jsxs('li', {
-                  className: 'flex items-center justify-between gap-2 px-3 py-1',
-                  children: [
-                    jsx('span', { className: 'break-all', children: model }),
-                    jsxs('div', { className: 'flex flex-wrap items-center gap-1', children: [
-                      formButton(labels.up, () => moveModel(index, -1), { variant: 'ghost', disabled: index === 0 }),
-                      formButton(labels.down, () => moveModel(index, 1), { variant: 'ghost', disabled: index === form.models.length - 1 }),
-                      formButton(copy.remove, () => updateModels(form.models.filter((id) => id !== model)), {
-                        variant: 'ghost', 'aria-label': copy.removeModel(model),
-                      }),
-                    ] }),
-                  ],
-                }, model)),
+              form.models.length > 0 && jsxs('div', {
+                children: [
+                  !remote && form.target === 'codex' && jsx('div', {
+                    className: 'mb-1 text-xs text-muted-foreground', children: copy.reasoning,
+                  }),
+                  jsx('ul', {
+                    className: 'divide-y divide-border rounded-md border border-border',
+                    children: form.models.map((model, index) => jsxs('li', {
+                      className: 'flex flex-wrap items-start gap-2 px-3 py-1',
+                      children: [
+                        jsx('span', { className: 'min-w-0 flex-1 break-all py-1.5', children: model }),
+                        !remote && form.target === 'codex' && jsx(T3Win7ReasoningControl, {
+                          model, copy, disabled: busy,
+                          configuration: Object.hasOwn(form.modelReasoning, model) ? form.modelReasoning[model] : undefined,
+                          onChange: (configuration) => updateModelReasoning(model, configuration),
+                        }),
+                        jsxs('div', { className: 'flex flex-wrap items-center gap-1', children: [
+                          formButton(copy.remove, () => updateModels(form.models.filter((id) => id !== model)), {
+                            variant: 'ghost', 'aria-label': copy.removeModel(model),
+                          }),
+                          formButton(labels.up, () => moveModel(index, -1), { variant: 'ghost', disabled: index === 0 }),
+                          formButton(labels.down, () => moveModel(index, 1), { variant: 'ghost', disabled: index === form.models.length - 1 }),
+                        ] }),
+                      ],
+                    }, model)),
+                  }),
+                ],
               }),
             ],
           }),

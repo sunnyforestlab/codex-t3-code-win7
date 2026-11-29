@@ -3,9 +3,18 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { patchModelConfigWeb } from './PatchModelConfig.mjs';
+import { patchAttachmentPickerWeb } from './PatchAttachmentPicker.mjs';
+import { patchCodexApprovals } from './PatchCodexApprovals.mjs';
 import { patchCodexModelSources } from './PatchCodexModelSources.mjs';
+import { patchCodexSettings } from './PatchCodexSettings.mjs';
+import { patchCodexReview } from './PatchCodexReview.mjs';
+import { patchCodexInterop } from './PatchCodexInterop.mjs';
+import { patchCodexSessions } from './PatchCodexSessions.mjs';
+import { patchCodexSkills } from './PatchCodexSkills.mjs';
 import { patchAgentUpdates } from './PatchAgentUpdates.mjs';
+import { patchChatActionsLocale } from './PatchChatActionsLocale.mjs';
 import { patchChineseLocale } from './PatchChineseLocale.mjs';
+import { patchMcpElicitation } from './PatchMcpElicitation.mjs';
 import { patchPortableHandoff } from './PatchPortableHandoff.mjs';
 import { patchProviderFailures } from './PatchProviderFailures.mjs';
 import { patchProductWeb } from './PatchProductBranding.mjs';
@@ -17,6 +26,9 @@ import { patchServerBrowser } from './PatchServerBrowser.mjs';
 import { patchServerGitCheckout } from './PatchServerGitCheckout.mjs';
 import { patchServerPowerShell } from './PatchServerPowerShell.mjs';
 import { patchWinptyTerminalJob } from './PatchWinptyTerminalJob.mjs';
+import { patchWin7ActionLocale } from './PatchWin7ActionLocale.mjs';
+import { patchWin7CommonLocale } from './PatchWin7CommonLocale.mjs';
+import { patchWin7SearchLocale } from './PatchWin7SearchLocale.mjs';
 import { patchWorkspaceSearch } from './PatchWorkspaceSearch.mjs';
 import { repackAsar } from './RepackAsar.mjs';
 
@@ -186,8 +198,20 @@ patchChineseLocale(scratch);
 patchCodexModelSources(scratch);
 patchProviderFailures(scratch);
 patchRemainingLocale(scratch);
+patchAttachmentPickerWeb(scratch);
+patchChatActionsLocale(scratch);
+patchWin7ActionLocale(scratch);
+patchMcpElicitation(scratch);
+patchCodexApprovals(scratch);
+patchCodexSkills(scratch);
+patchCodexSettings(scratch);
+patchCodexInterop(scratch);
+patchCodexSessions(scratch);
+patchCodexReview(scratch);
 patchProductWeb(scratch);
 patchWorkspaceSearch(scratch);
+patchWin7SearchLocale(scratch);
+patchWin7CommonLocale(scratch);
 patchServerPowerShell(scratch);
 patchAgentUpdates(scratch);
 patchT3ServerUpdates(scratch);
@@ -197,4 +221,13 @@ await repackAsar(asar, archive, scratch, output, new Set([
   'node_modules/node-pty/prebuilds/win32-x64/conpty.pdb',
   'node_modules/node-pty/prebuilds/win32-x64/conpty_console_list.pdb',
   'node_modules/zod/src/v4/mini/tests/string.test.ts',
-]));
+]), [
+  'apps/server/dist/T3Win7McpElicitation.mjs',
+  'apps/server/dist/client/assets/T3Win7McpElicitation.js',
+  'apps/server/dist/client/assets/T3Win7CodexSettingsPanel.js',
+  'apps/server/dist/client/assets/T3Win7CodexInteropPanel.js',
+  'apps/server/dist/T3Win7CodexReview.mjs',
+  'apps/server/dist/client/assets/T3Win7CodexReviewPanel.js',
+  'apps/server/dist/T3Win7CodexSessionRecovery.mjs',
+  'apps/server/dist/client/assets/T3Win7CodexSessionRecovery.js',
+]);

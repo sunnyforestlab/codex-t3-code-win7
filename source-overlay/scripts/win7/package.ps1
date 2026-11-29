@@ -3,12 +3,13 @@ param(
     [ValidateRange(1, 64)][int]$Jobs = 8,
     [switch]$SkipBuild,
     [switch]$Zip,
-    [string]$DshBaseline,
+    [Parameter(Mandatory)][string]$DshBaseline,
     [string]$Installer,
     [string]$SevenZip,
     [string]$AsarModule,
-    [string]$DshImportPatch,
-    [string]$Win7ChromiumArchive
+    [Parameter(Mandatory)][string]$DshImportPatch,
+    [string]$Win7ChromiumArchive,
+    [string]$Net35WindowsDirectory
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
@@ -21,7 +22,7 @@ $arguments = @{
     CodexBin = Join-Path $root 'build/win7/target/x86_64-win7-windows-msvc/debug'
     Zip = $Zip
 }
-foreach ($name in @('DshBaseline', 'Installer', 'SevenZip', 'AsarModule', 'DshImportPatch', 'Win7ChromiumArchive')) {
+foreach ($name in @('DshBaseline', 'Installer', 'SevenZip', 'AsarModule', 'DshImportPatch', 'Win7ChromiumArchive', 'Net35WindowsDirectory')) {
     $value = Get-Variable -Name $name -ValueOnly
     if ($value) { $arguments[$name] = $value }
 }

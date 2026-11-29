@@ -4,6 +4,7 @@ import { join } from 'node:path';
 const main = 'main-fgzYaqEM.js';
 const zh = 'zh-P9d3p48U.js';
 const chat = '_chat-DP8lnLFE.js';
+const timeline = 'useTimelineFollow-LhvEtkdi.js';
 const models = 'AddProviderInstanceDialog-tcLOmk1i.js';
 const layout = 'settingsLayout-D9_N_FEf.js';
 
@@ -52,8 +53,12 @@ const messages = {
   'Keep awake while agents work': 'Agent 工作时保持唤醒',
   'Stop the computer from going to sleep while agents are working, and let it sleep once they finish. Closing a laptop lid still puts it to sleep.': 'Agent 工作期间阻止电脑休眠，完成后恢复。合上笔记本电脑仍会休眠。',
   'Auto-settle': '自动收起会话',
+  'Choices in every snooze menu, listed soonest first. Weekdays mean the next one after today.': '暂缓菜单中的选项按时间从近到远排列。星期几指今天之后的下一次。',
+  'Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.': '用量限制重置后自动继续会话。可以在各会话中取消自动继续。',
+  'Snooze threads until their usage limits reset. Enable auto-resume to continue the agent after the reset.': '将会话暂缓至用量限制重置。启用自动继续后，Agent 会在重置后继续工作。',
   'Usage limits': '用量限制',
   'Text generation model': '文本生成模型',
+  'Text generation model not saved': '文本生成模型设置未保存',
   'No text generation providers available.': '没有可用的文本生成供应商。',
   'Connect an environment to choose its text generation model.': '连接环境后即可选择其文本生成模型。',
   'For thread titles and other generated text. Source control has its own setting. Text generators from Providers also appear here.': '用于生成会话标题等文本。源代码管理有单独的设置。Agent 实例中配置的文本生成器也会显示在这里。',
@@ -104,6 +109,7 @@ const messages = {
   'View policy': '查看政策',
   'Settings breadcrumb': '设置导航路径',
   'Reset to inherited value': '恢复继承的值',
+  'Reset all': '重置全部',
   'Background policy details': '后台策略详情',
   'Setting not saved': '设置未保存',
   'Same on all machines': '在所有设备上相同',
@@ -159,8 +165,31 @@ const messages = {
   'Change account': '更换账号',
   'Disconnect': '断开连接',
   'Binary path': '可执行文件路径',
+  'Path to the Codex binary used by this instance.': '此实例使用的 Codex 可执行文件路径。',
   'Codex binary path': 'Codex 可执行文件路径',
   'CODEX_HOME path': 'CODEX_HOME 路径',
+  'Custom Codex home and config directory.': '自定义 Codex 主目录及配置目录。',
+  'Shadow home path': '备用主目录路径',
+  'Account-specific Codex home. Keeps auth.json separate while sharing state from CODEX_HOME.': '账号专用的 Codex 主目录。独立保存 auth.json，并与 CODEX_HOME 共享状态。',
+  'Launch arguments': '启动参数',
+  'Additional CLI arguments passed to codex app-server on session start.': '启动会话时传给 codex app-server 的附加命令行参数。',
+  'API keys, base URLs, and other per-instance CLI settings.': 'API Key、基础 URL 和其他独立的实例命令行设置。',
+  'Add variable': '添加变量',
+  'Usage providers': '用量来源',
+  'Add hub': '添加用量中心',
+  'No hubs configured.': '尚未配置用量中心。',
+  'Text generators': '文本生成器',
+  'Add generator': '添加生成器',
+  'Add a model API to write thread titles, commit messages, and other short text without starting a coding agent.': '添加用于生成会话标题、提交消息和其他短文本的模型 API，无需启动编程 Agent。',
+  'Health check interval': '状态检查间隔',
+  'Open provider settings': '打开供应商设置',
+  'No provider available': '没有可用的供应商',
+  'What should we build in': '想在哪个项目中开始？',
+  'What should we build': '接下来做什么',
+  'seconds': '秒',
+  'When you return': '返回时',
+  'Before the cache expires (beta)': '缓存过期前（测试版）',
+  'When to compact an idle Claude thread over 200,000 tokens: after you return, just before its prompt cache expires, or never. Each Claude provider can override this.': '设置超过 200,000 个 token 的空闲 Claude 会话何时压缩。可选择返回时、提示词缓存将过期时或从不压缩。各 Claude 供应商可覆盖此设置。',
   'Codex home path': 'Codex 主目录路径',
   'Shared Codex config, sessions, and state.': '共享的 Codex 配置、会话和状态。',
   'Codex runtime': 'Codex 运行时',
@@ -213,9 +242,185 @@ const messages = {
   'Supported providers approve routine actions; others still ask.': '支持此模式的供应商会自动批准常规操作，其他供应商仍会征求批准。',
   'Allow commands and edits without prompts.': '运行命令和编辑文件时无需批准。',
   '{organization} limits threads to {mode}.': '{organization} 将会话权限限制为「{mode}」。',
+  'Search keybindings': '搜索快捷键',
+  'Cancel new keybinding': '取消新增快捷键',
+  'Open keybindings.json': '打开 keybindings.json',
+  'New keybinding': '新增快捷键',
+  'No keybindings match your search.': '没有匹配的快捷键。',
+  'Reset to default': '恢复默认设置',
+  'When': '生效条件',
+  'When expression': '生效条件表达式',
+  'The browser may claim some shortcuts first. The desktop app receives them all.': '浏览器可能会优先处理部分快捷键。桌面应用可以接收所有快捷键。',
+  'Fix the expression above to continue editing visually.': '请先修正上方表达式，再继续使用可视化编辑器。',
+  'T3 Code does not recognize this condition yet. It can still be saved, but it may not match unless the runtime provides it.': 'T3 Code 尚未识别此条件。可以保存，运行时提供该条件后才可能匹配。',
+  'Unable to open keybindings file': '无法打开快捷键文件',
+  'Unable to remove keybinding': '无法删除快捷键',
+  'Unable to save keybinding': '无法保存快捷键',
+  'The keybinding was not removed.': '快捷键未删除。',
+  'The keybinding was not saved.': '快捷键未保存。',
+  'The keybindings file was not opened.': '快捷键文件未打开。',
+  'Boring sidebar (group by project)': '简洁侧边栏（按项目分组）',
+  'Fast worktree checkout': '快速检出工作树',
+  'Guest links': '访客链接',
+  'Linked environments': '已关联的环境',
+  'Suggest next prompt': '建议下一条消息',
+  'Two-line folder rows': '双行显示文件夹内的会话',
+  'Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.': '将侧边栏会话按项目归入文件夹。置顶会话仍显示在顶部，暂缓和已收起的会话仍显示在文件夹下方。',
+  'On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.': '在 Mac 上，使用 T3 主目录中的缓存创建新工作树。缓存不可用时使用 Git 的常规检出方式。关闭后会删除缓存。',
+  'Share a thread with a guest who watches it live in a browser and sends messages you approve. Sign in to T3 Connect to use guest links.': '登录 T3 Connect 后可共享访客链接。访客能在浏览器实时查看会话，他们发来的消息需要你批准。',
+  'Show a predicted next message in the empty composer after a Claude or Codex turn. Tab uses it. Each is an extra cached request on your plan. Needs Codex 0.165+. Claude threads update on restart.': 'Claude 或 Codex 回合结束后，在空输入框中显示预测的下一条消息。按 Tab 采用，每条建议消耗套餐内一次额外的缓存请求。需要 Codex 0.165 或更高版本。Claude 会话在重启后应用。',
+  'Show folder threads on two lines: the title, then the branch, pull request, and agent.': '文件夹内的会话分两行显示。第一行显示标题，第二行显示分支、拉取请求和 Agent。',
+  'Loading open-source notices…': '正在加载开源许可声明…',
+  'Open-source notices are unavailable': '无法获取开源许可声明',
+  'Search open-source licenses': '搜索开源许可证',
+  'Search licenses': '搜索许可证',
+  'No licenses match that search.': '没有匹配的许可证。',
+  'The license manifest could not load.': '无法加载许可证清单。',
+  'The license manifest took too long to load.': '加载许可证清单超时。',
+  'Project source': '项目源码',
+  'Choose a project to manage its name, icon, checkouts and actions.': '选择项目后可管理其名称、图标、检出目录和操作。',
+  'The shared name for this project group in the sidebar and thread lists.': '此项目分组在侧边栏和会话列表中使用的名称。',
+  'Pinned projects come first in project pickers.': '置顶项目优先显示在项目选择器中。',
+  'Project icon': '项目图标',
+  'Choose icon': '选择图标',
+  'Choose file': '选择文件',
+  'Checkouts': '检出目录',
+  'Import from t3.json': '从 t3.json 导入',
+  't3.json is invalid': 't3.json 无效',
+  'Add actions declared by this checkout without editing them first.': '直接添加此检出目录声明的操作。',
+  'Different actions across checkouts': '各检出目录的操作不同',
+  'No actions configured.': '尚未配置操作。',
+  'Use global default': '使用全局默认设置',
+  'Project title cannot be empty': '项目名称不能为空',
+  'Commits & pull requests': '提交与拉取请求',
+  'Source control providers': '源代码托管服务',
+  'Server environment': '服务器环境',
+  'Model for commit messages, pull request text, and branch or bookmark names. When disabled, use the text generation model configured for this environment.': '用于生成提交消息、拉取请求文本及分支或书签名称的模型。关闭后使用该环境配置的文本生成模型。',
+  'Connect an environment to choose its source control writer model.': '连接环境后即可选择其源代码管理文案模型。',
+  'Connect an environment to choose its review guide model.': '连接环境后即可选择其审查指南模型。',
+  'Use the repository\'s pull request template when it has one.': '如果仓库提供拉取请求模板，则使用该模板。',
+  'Your instructions shape commit messages and pull request titles and descriptions.': '这些指令用于指导生成提交消息、拉取请求标题和说明。',
+  'Commit messages and pull request titles and descriptions match each project\'s history.': '提交消息、拉取请求标题和说明沿用各项目的历史风格。',
+  'Rescan Git and hosting integrations': '重新检查 Git 和托管服务集成',
+  'Apply instructions to all': '将指令应用到全部环境',
+  'Manage on GitHub': '在 GitHub 上管理',
+  'Sign out': '退出登录',
+  'Loading scheduled tasks…': '正在加载定时任务…',
+  'No scheduled tasks': '暂无定时任务',
+  'No tasks match this environment and project selection.': '没有匹配所选环境和项目的任务。',
+  'Connect an environment to manage scheduled tasks.': '连接环境后即可管理定时任务。',
+  'Run a prompt automatically on an interval, at a fixed time, once at a set date, or when a webhook is called.': '可按间隔、固定时间、指定日期单次运行，或在收到 Webhook 请求时运行。',
+  'Every interval': '按间隔',
+  'At a time': '在固定时间',
+  'Once': '单次',
+  'On webhook': '收到 Webhook 时',
+  'Run every': '运行间隔',
+  'Run at': '运行时间',
+  'Run on': '运行日期',
+  'Disabled tasks stay saved but do not run.': '停用的任务会保留设置，停止运行。',
+  'Deleting the thread also deletes this task.': '删除会话时也会删除此任务。',
+  'No threads found.': '未找到会话。',
+  'No refs found.': '未找到 Git 引用。',
+  'Search threads': '搜索会话',
+  'Search all threads...': '搜索所有会话…',
+  'Search refs...': '搜索 Git 引用…',
+  'The URL appears after you save.': '保存后显示网址。',
+  'Require signature': '要求签名',
+  'Reject requests without a valid HMAC-SHA256 signature of the body.': '请求正文缺少有效的 HMAC-SHA256 签名时会被拒绝。',
+  'Each request runs the prompt. Use {{body.path}}, {{headers.name}}, {{query.name}}, {{body}} or {{request}} in the prompt; only what it names reaches the agent.': '每次请求都会运行提示词。在提示词中可使用 {{body.path}}、{{headers.name}}、{{query.name}}、{{body}} 或 {{request}}。只有引用的内容会传给 Agent。',
+  'Could not load scheduled tasks': '无法加载定时任务',
+  'Could not update scheduled task': '无法更新定时任务',
+  'Add a 1Password account, then pick it as the source of a provider variable.': '添加 1Password 账号后，即可将其选为供应商变量的来源。',
+  'No secret providers configured.': '尚未配置密钥供应商。',
+  'Connect an environment to manage the secret providers its provider variables read from.': '连接环境后即可管理为其供应商变量提供值的密钥供应商。',
+  'Environment-wide setting. Select an environment to change it.': '此设置适用于整个环境。请选择要修改的环境。',
+  'Remove provider': '移除供应商',
+  'The account shorthand, sign-in address without https://, or ID that op account list shows.': '填写 op account list 显示的账号简称、去掉 https:// 的登录地址或 ID。',
+  'Connect an environment to view its settings and access.': '连接环境后即可查看其设置和访问权限。',
+  'Add environment': '添加环境',
+  'No environment selected': '未选择环境',
+  'No saved remote environments': '暂无已保存的远程环境',
+  'No linked environments': '暂无已关联的环境',
+  'Link an environment': '关联环境',
+  'Authorized clients': '已授权的客户端',
+  'Create pairing link': '创建配对链接',
+  'Pairing code': '配对码',
+  'No pairing links or client sessions.': '暂无配对链接或客户端会话。',
+  'Remove from this device': '从此设备移除',
+  'Require approval for new devices': '新设备连接时要求批准',
+  'Devices that sign in to your T3 Connect account wait until someone already connected here approves them.': '登录你的 T3 Connect 账号的设备，需要由已连接的用户批准后才能接入。',
+  'Open logs folder': '打开日志文件夹',
+  'Refresh telemetry snapshot': '刷新遥测快照',
+  'Live process tree': '实时进程树',
+  'Live Processes': '运行中的进程',
+  'Resource History': '资源使用历史',
+  'Trace Diagnostics': '跟踪诊断',
+  'No retained process samples in this window.': '此时间范围内没有保留的进程样本。',
+  'Waiting for the native process monitor.': '正在等待本机进程监视器。',
+  'Send traces, metrics, and logs to an OTLP HTTP receiver. Restart the server to apply. Environment variables override these settings.': '将跟踪、指标和日志发送到 OTLP HTTP 接收端。重启服务器后生效。环境变量优先于这些设置。',
+  'OpenTelemetry export': 'OpenTelemetry 导出',
+  'Clean up transcripts': '整理转录文本',
+  'Cleanup model': '转录整理模型',
+  'Correction cue': '口述纠错提示词',
+  'Dictation shortcut': '听写快捷键',
+  'Microphone': '麦克风',
+  'Refresh microphones': '刷新麦克风列表',
+  'Test microphone': '测试麦克风',
+  'Could not access the microphone.': '无法访问麦克风。',
+  'Record ten seconds and play it back. The audio stays on this device.': '录制十秒并回放。音频保存在此设备上。',
+  'Streaming transcription': '流式转录',
+  'Voice input uses the first connected microphone in this list.': '语音输入会使用列表中第一个已连接的麦克风。',
+  'Loading transcription models…': '正在加载转录模型…',
+  'No transcription model matches.': '没有匹配的转录模型。',
+  'Search transcription models': '搜索转录模型',
+  'Search models': '搜索模型',
+  'Search languages': '搜索语言',
+  'Remove filler words': '移除语气词',
+  'Silence filtering': '静音过滤',
+  'Translate to English': '翻译成英语',
+  'Speak any language and get English text.': '使用任意语言口述，输出英语文本。',
+  'Allow snapshots': '允许截图',
+  'Capture is ready': '截图功能已就绪',
+  'Check capture access': '检查截图权限',
+  'Capture the window you\'re using.': '截取当前正在使用的窗口。',
+  'Enable T3 Code SnapShots to start capturing windows.': '启用 T3 Code SnapShots 后即可截取窗口。',
+  'Animate captured windows into your draft.': '以动画将窗口截图加入草稿。',
+  'Change shortcut': '修改快捷键',
+  'Press your shortcut. Esc cancels.': '按下要使用的快捷键。按 Esc 取消。',
+  'Shortcut saved': '快捷键已保存',
+  'Shortcut permissions': '快捷键权限',
+  'Review changes': '查看变更',
+  'Troubleshooting': '故障排查',
+  'Appearance mode': '外观模式',
+  'Panel animation duration': '面板动画时长',
+  'Terminal font preview': '终端字体预览',
+  'Find in thread': '在会话中查找',
+  'Open full screen': '全屏打开',
+  'Cancel editing queued message': '取消编辑排队消息',
+  'Editing in the composer': '正在输入框中编辑',
+  'Queued message is no longer queued': '该消息已离开队列',
+  'Queued message not updated': '排队消息未更新',
+  'Added to the composer': '已添加到输入框',
+  'The task is in the composer. Read it over, then send.': '任务已添加到输入框。检查后即可发送。',
+  'Action failed': '操作失败',
+  'Could not copy plan': '无法复制计划',
 };
 
 const settingsChunks = /^(?:_chat\.settings[.-]|SettingsPanels-|SettingsScopeNotice-|AdvancedSettings-|ProviderSettingsForm-|AddProviderInstanceDialog-|ConnectionsSettings-|IntegrationsSettings-|ScheduledTasksSettings-|ProjectDefaultsSettings-|StorageSettings-).*\.js$/u;
+
+const searchControls = {
+  '_chat.settings.keybindings-Cn367i8-.js': ['q', 'ce', ['Search keybindings']],
+  '_chat.settings.open-source-licenses-BCJjFBK-.js': ['K', 'h|j', ['Search open-source licenses', 'Search licenses']],
+  'ScheduledTasksSettings-UHJVwP4j.js': ['$', 'G', ['Search threads', 'Search all threads...', 'Search refs...']],
+  '_chat.settings.voice-nLusQQn6.js': ['$', 'G|Rt|ie', ['Search transcription models', 'Search models', 'Search languages']],
+};
+
+const visibleProperties = /\b(children|description|title|message):`([^`$]*)`/gu;
+
+function translateVisibleText(body, properties = visibleProperties) {
+  return body.replace(properties, (match, property, label) =>
+    Object.hasOwn(messages, label) ? `${property}:${text(label)}` : match);
+}
 
 export function patchSettingsLocale(assets) {
   const staged = new Map();
@@ -247,6 +452,28 @@ export function patchSettingsLocale(assets) {
   edit('CliCommandSettingsRow-Bdxl5-aM.js', (replace) => {
     replace('children:`Add to PATH`', `children:${text('Add to PATH')}`);
     replace('onClick:u,children:d', 'onClick:u,children:T3Win7LocaleText(d)');
+  });
+
+  edit('ProviderSettingsForm-BcrF3pSC.js', (replace) => {
+    replace('children:n.label}', 'children:T3Win7LocaleText(n.label)}', 2);
+    replace('children:n.description}', 'children:T3Win7LocaleText(n.description)}', 2);
+  });
+
+  edit('AddProviderInstanceDialog-tcLOmk1i.js', (replace) => {
+    replace('children:[p,`Add variable`]', 'children:[p,T3Win7LocaleText("Add variable")]');
+  });
+
+  edit('_chat.settings.providers-CMJUN38O.js', (replace) => {
+    replace('children:[qt.title,', 'children:[T3Win7LocaleText(qt.title),');
+    replace('"aria-hidden":!0}),`Add hub`]', '"aria-hidden":!0}),T3Win7LocaleText("Add hub")]');
+    replace('"aria-hidden":!0}),`Add generator`]', '"aria-hidden":!0}),T3Win7LocaleText("Add generator")]');
+  });
+
+  edit(chat, (replace) => {
+    replace('C?`Open provider settings`:`No provider available`', 'T3Win7LocaleText(C?"Open provider settings":"No provider available")');
+    replace('children:`What should we build in`', 'children:T3Win7LocaleText("What should we build in")');
+    replace('children:[`What should we build`,', 'children:[T3Win7LocaleText("What should we build"),');
+    replace('children:` in`', 'children:T3Win7LocaleText(" in")');
   });
 
   edit(models, (replace) => {
@@ -312,11 +539,49 @@ export function patchSettingsLocale(assets) {
     const source = load(name);
     const boundary = source.indexOf(`\n//# sourceMappingURL=${name}.map`);
     if (boundary < 0) continue;
-    const patched = source.slice(0, boundary).replace(
-      /\b(children|description|title|message):`([^`$]*)`/gu,
-      (match, property, label) => Object.hasOwn(messages, label) ? `${property}:${text(label)}` : match,
-    );
-    if (patched !== source.slice(0, boundary)) staged.set(name, patched + source.slice(boundary));
+    const body = source.slice(0, boundary);
+    const patched = translateVisibleText(body);
+    const control = searchControls[name];
+    if (control) {
+      const [jsx, components, labels] = control;
+      const factory = jsx === '$' ? '\\$' : jsx;
+      const search = new RegExp(`\\(0,${factory}\\.jsx\\)\\((${components}),\\{([^{}]+)\\}\\)`, 'gu');
+      const localized = patched.replace(search, (match, component, props) => {
+        const caption = /(?:placeholder|"aria-label"):`([^`]+)`/gu;
+        if (![...props.matchAll(caption)].some(([, label]) => labels.includes(label))) return match;
+        return `(0,${jsx}.jsx)(T3Win7LocalizedSearch,{control:${component},${props}})`;
+      });
+      if (localized === patched) throw new Error(`T3 locale search controls not found in ${name}`);
+      const helper = `\nfunction T3Win7LocalizedSearch({control,...props}){const t=useT3Win7Locale();for(const name of ["placeholder","aria-label"]){if(typeof props[name]==="string")props[name]=t(props[name])}return (0,${jsx}.jsx)(control,props)}`;
+      staged.set(name, localized + helper + source.slice(boundary));
+    } else if (patched !== body) {
+      staged.set(name, patched + source.slice(boundary));
+    }
+  }
+
+  edit(chat, (replace) => {
+    replace('onClick:r.onCancelEdit,children:`Cancel`', 'onClick:r.onCancelEdit,children:T3Win7LocaleText("Cancel")');
+    replace('(0,$.jsx)(fr,{size:`xs`,variant:`ghost`,"aria-label":`Cancel editing queued message`',
+      '(0,$.jsx)(T3Win7ChatControl,{control:fr,"aria-label":`Cancel editing queued message`,size:`xs`,variant:`ghost`');
+  });
+  edit(timeline, (replace) => {
+    replace('(0,$.jsx)(Po,{ref:n,type:`search`,size:`sm`,value:e.query,"aria-label":`Find in thread`,placeholder:`Find in thread`',
+      '(0,$.jsx)(T3Win7ChatControl,{control:Po,ref:n,type:`search`,size:`sm`,value:e.query,"aria-label":`Find in thread`,placeholder:`Find in thread`');
+    replace('(0,$.jsxs)(Fo,{variant:`popover`,size:`lg`,onContextMenu:Kd,role:`search`,"aria-label":`Find in thread`',
+      '(0,$.jsx)(T3Win7ChatControl,{control:Fo,variant:`popover`,size:`lg`,onContextMenu:Kd,role:`search`,"aria-label":`Find in thread`');
+  });
+  for (const [name, labels] of [
+    [chat, ['Editing in the composer', 'Queued message is no longer queued', 'Queued message not updated',
+      'Added to the composer', 'The task is in the composer. Read it over, then send.', 'Action failed']],
+    [timeline, ['Open full screen', 'Could not copy plan']],
+  ]) {
+    const source = load(name);
+    const boundary = source.indexOf(`\n//# sourceMappingURL=${name}.map`);
+    if (boundary < 0) throw new Error(`T3 locale chunk boundary not found in ${name}`);
+    const body = source.slice(0, boundary).replace(visibleProperties, (match, property, caption) =>
+      labels.includes(caption) ? `${property}:${text(caption)}` : match);
+    const helper = '\nfunction T3Win7ChatControl({control,...props}){const t=useT3Win7Locale();for(const key of ["aria-label","placeholder"]){if(props[key]!==void 0)props[key]=t(props[key])}return (0,$.jsx)(control,props)}';
+    staged.set(name, body + helper + source.slice(boundary));
   }
 
   edit(zh, (replace) => {

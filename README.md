@@ -25,6 +25,8 @@ This community port brings the **T3 Code 0.1.10 desktop app and Codex CLI 0.171.
 
 ## Get the source
 
+The source tree includes the November 29, 2026 review candidate for the existing diff panel. It can review uncommitted changes or compare against a target branch in the selected worktree. Findings with valid locations open the corresponding file and line, and a single finding can be copied into a repair draft for confirmation. The download above still points to v0.1.0-rc.2. [Build inputs and verification](BUILD.md#差异审查候选的源码与构建核对)
+
 To build the port, check out the pinned upstream revisions and apply the Windows 7 changes on a modern Windows build machine. The build uses the upstream T3 installer to extract the desktop and server files, which are included in the assembled package. [Build instructions and pinned inputs (Chinese)](BUILD.md)
 
 ## Historical r05 validation

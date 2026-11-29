@@ -44,6 +44,7 @@ Rust 1.99.1 通过 `rust-src` 构建目标 `x86_64-win7-windows-msvc` 的标准�
 | `DshImportPatch` | 同版 DSH 源码中的 `scripts/patch-imports.ps1`，SHA-256 `5b8d291f0207eb25490ca8b587574f2168f5f59669b7a8fcc5c11cea4e0d8b43`，保留与脚本相邻的上一级 `LICENSE`。 |
 | `Win7ChromiumArchive` | Chromium 160.0.8166.0 的 Win7 `browser-tree.zip`。包含服务端浏览器功能时传入，固定摘要见 `apps/t3-code-win7/baseline.json`。 |
 | `SevenZip` | 构建机的 `7z.exe`。 |
+| `Net35WindowsDirectory` | 含 .NET Framework 2.0/3.5 引用程序集的 Windows 目录。默认用当前系统的 Windows 目录，须启用 .NET Framework 3.5。桌面操作助手用这些程序集构建，目标保留 Win7 兼容性。 |
 
 组装时会构建固定版 T3 资源监视器和 FFF 0.11.0 工作区搜索库。上游 T3 和 DSH 输入见 [T3 v0.1.10 发布页](https://github.com/pingdotgg/t3code/releases/tag/v0.1.10)和 [DSH 0.2.2-rc.1-win7.1 发布页](https://github.com/factfinding/dsh-win7/releases/tag/dsh-v0.2.2-rc.1-win7.1)。
 
@@ -58,7 +59,8 @@ if (-not (Test-Path "$asarTool/package.json")) {
 pnpm --dir $asarTool --ignore-workspace add --ignore-scripts --save-exact '@electron/asar@4.0.1'
 
 .\scripts\win7\package.ps1 -SkipBuild -Zip -Installer $t3Installer -DshBaseline $dshBaseline `
-    -DshImportPatch $dshImportPatch -SevenZip $sevenZip -Win7ChromiumArchive $win7Chromium
+    -DshImportPatch $dshImportPatch -SevenZip $sevenZip -Win7ChromiumArchive $win7Chromium `
+    -Net35WindowsDirectory $net35WindowsDirectory
 
 .\apps\t3-code-win7\Build-Installer.ps1 -PortableZip $portableZip -MakeNsis $makeNsis `
     -SevenZip $sevenZip -OutputDirectory $setupOutput
@@ -67,6 +69,22 @@ pnpm --dir $asarTool --ignore-workspace add --ignore-scripts --save-exact '@elec
 `package.ps1` 将每次组装写入 `build/t3-code-win7/stage-*`。安装器入口从便携 ZIP 的同级目录读取 `inputs.json`，输出目录必须是新目录。Windows 7 解压后从 `Launch.cmd` 启动。
 
 从源码构建全套依赖与按历史候选重组的输入不同。目前发布源码未附 DSH 冻结文件树及其清单、固定 Chromium 浏览器树、历史 r04 ZIP 或其组装输入。需要这些匹配摘要的外部文件才能复现相应流程。成品字节还受压缩工具版本、归档时间戳及编译环境影响。
+
+## 差异审查候选的源码与构建核对
+
+2026 年 11 月 29 日验收的本地审查候选使用上述 T3 0.1.10 和 Codex 0.171.0 基线。`source-overlay/apps/t3-code-win7/PatchServerTerminal.mjs` 对原版 `server.asar` 应用补丁，`PatchCodexReview.mjs` 接入差异面板和随包 `review/start`。审查执行、工作树验证和修复草稿由同目录的 `CodexReview*.js`、`CodexReviewRuntime.mjs` 提供。`scripts/win7/package.ps1` 统一构建同一组补丁和桌面、服务端所需运行时。
+
+旧的本地审查候选通过替换 `T3Win7CodexReviewPanel.js` 修复跳转代码行，再重打包 ASAR 和安装器。当前补丁从原版归档生成修复后的界面。验证时从固定输入独立重建了 `app.asar`，摘要与已验收载荷一致。独立重建的 `server.asar` 中的全部内置成员与已验收载荷一致，另外核对了组装阶段替换的两个外置搜索和 FFI 模块。没有验证从全新工具链重编 Rust 后生成的完整安装器字节完全一致。
+
+| 已验收本地候选 | SHA-256 |
+| --- | --- |
+| 安装器 | `43eff9df47b2fb5e1a7c02258368fcd21d77922aa7a40b7bf6fab4fe0eabd3fd` |
+| 便携 ZIP | `3a79882a305e379bc04aa9f1f0f6b912bd3eb59b0c2fc48d9388baa4c6997aac` |
+| `app.asar` | `d95743ac7d210e55a881f79c568625d6b1d8ab12e55bfa33c1227b6d8f59a40a` |
+| `server.asar` | `2aa94b1b9c6c32330e37d79b0eeb5c5484f65d7cf1cf8f0f5305a8f05cada233` |
+| `codex.exe` | `b691dea6b40e804c20f91b3363a95a64c95f9ff7b547e49957af1e7665bd3215` |
+
+在 Windows 7 SP1 x64 上使用随包运行时和受控模型，服务层验证了两种审查范围、两个关联工作树、拒绝跨工作树定位、审查期间保持工作区内容、四种审查结果及单项修复。1366×768、125% 缩放下验证了键盘打开审查、未提交改动中的跳行和单项修复。第二工作树的分支比较通过服务层核对。对应的界面试次未收到测试服务的就绪回执。
 
 ## v0.1.0-rc.2 发行包的组装
 

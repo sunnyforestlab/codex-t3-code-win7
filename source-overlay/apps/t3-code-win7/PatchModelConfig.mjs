@@ -57,9 +57,12 @@ export function patchModelConfigWeb(scratch) {
   source = replaceOnce(source, 'export{Gn as component};',
     'export{Gn as component,T3Win7ModelProvidersPage as modelProvidersComponent};');
   const panel = readFileSync(new URL('./ModelConfigPanel.js', import.meta.url), 'utf8');
-  const eyeIcons = 'import { t as T3Win7Eye } from "./eye-BCsasFEn.js";\n' +
-    'import { t as T3Win7EyeOff } from "./eye-off-DP3TnKkz.js";\n';
-  writeFileSync(path, `${eyeIcons}${source}\n${panel}\n${modelProvidersPage}\n`);
+  const panelIcons = 'import { t as T3Win7Eye } from "./eye-BCsasFEn.js";\n' +
+    'import { t as T3Win7EyeOff } from "./eye-off-DP3TnKkz.js";\n' +
+    'import { v as T3Win7OpenAIIcon, o as T3Win7ClaudeIcon, y as T3Win7OpenRouterIcon, g as T3Win7OllamaIcon } from "./Icons-BEFcWwes.js";\n' +
+    'const T3Win7ProviderIconById = { openai: T3Win7OpenAIIcon, anthropic: T3Win7ClaudeIcon, openrouter: T3Win7OpenRouterIcon, ollama: T3Win7OllamaIcon };\n' +
+    'const T3Win7GeminiIcon = new URL("./gemini-CqipjzaR.png", import.meta.url).href;\n';
+  writeFileSync(path, `${panelIcons}${source}\n${panel}\n${modelProvidersPage}\n`);
 
   const mainPath = join(assets, 'main-fgzYaqEM.js');
   let main = readFileSync(mainPath, 'utf8');

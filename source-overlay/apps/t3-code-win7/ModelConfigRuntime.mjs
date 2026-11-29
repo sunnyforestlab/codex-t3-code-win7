@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
@@ -18,6 +18,8 @@ const endpointPaths = new Map([
 ]);
 const maxModelResponseBytes = 2 * 1024 * 1024;
 const maxDiscoveredModels = 1000;
+const reasoningEfforts = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'];
+const avatarIds = ['openai', 'anthropic', 'google', 'openrouter', 'ollama', 'generic'];
 const officialId = 'codex';
 const officialApiBase = 'https://api.openai.com/v1';
 const officialAccountBase = 'https://chatgpt.com/backend-api/';
@@ -27,7 +29,8 @@ const officialAccountArgs = [
   '-c', `chatgpt_base_url=${JSON.stringify(officialAccountBase)}`,
 ];
 const officialEnvironmentNames = ['OPENAI_API_KEY', 'CODEX_API_KEY', 'OPENAI_BASE_URL', 'ACCESS_TOKEN',
-  'T3CODE_CODEX_LAUNCH_ARGS', 'CODEX_LOGIN_ISSUER', 'T3_WIN7_OFFICIAL_CONNECTION_REVISION'];
+  'T3CODE_CODEX_LAUNCH_ARGS', 'CODEX_LOGIN_ISSUER', 'CODEX_APP_SERVER_LOGIN_ISSUER', 'T3_WIN7_OFFICIAL_CONNECTION_REVISION',
+  'T3_WIN7_OFFICIAL_CONNECTION_MODE'];
 
 // Inverse of the T3 tokenizeCliArgs double-quoted argument rules.
 export function quoteCodexLaunchArg(arg) {
@@ -44,8 +47,10 @@ function openOfficialCodex(home) {
   const lines = createInterface({ input: child.stdout });
   const pending = new Map();
   let id = 0;
-  let loginNotification;
+  let stopped = false;
+  const loginNotifications = new Map();
   function fail() {
+    stopped = true;
     for (const complete of pending.values()) complete(false);
   }
   child.on('error', fail);
@@ -54,29 +59,39 @@ function openOfficialCodex(home) {
   lines.on('line', (line) => {
     let message;
     try { message = JSON.parse(line); } catch { return; }
-    if (message.method === 'account/login/completed') loginNotification = message.params;
-    pending.get(message.id)?.(!message.error, message.result);
+    if (message.method === 'account/login/completed' && typeof message.params?.loginId === 'string') {
+      loginNotifications.set(message.params.loginId, message.params);
+    }
+    pending.get(message.id)?.(!message.error, message.error ?? message.result);
   });
   const request = (method, params) => new Promise((resolve, reject) => {
+    if (stopped) return reject(new ModelConfigError('officialConnectionFailed'));
     const requestId = ++id;
     const timer = setTimeout(() => pending.get(requestId)?.(false), 15000);
     pending.set(requestId, (ok, result) => {
       clearTimeout(timer);
       pending.delete(requestId);
       if (ok) resolve(result);
-      else reject(new ModelConfigError('officialConnectionFailed'));
+      else reject(new ModelConfigError(method === 'account/read' && officialAuthRejected(result)
+        ? 'officialSessionExpired' : 'officialConnectionFailed'));
     });
     child.stdin.write(JSON.stringify({ id: requestId, method, params }) + '\n');
   });
   return {
     request,
-    completed: () => loginNotification,
+    completed: (loginId) => loginNotifications.get(loginId),
+    stopped: () => stopped,
     initialize: async () => {
       await request('initialize', { clientInfo: { name: 'codex-t3-win7', version: '1' } });
       child.stdin.write('{"method":"initialized"}\n');
     },
     close() { fail(); lines.close(); child.kill(); },
   };
+}
+
+function officialAuthRejected(error) {
+  return error?.data?.action === 'relogin'
+    || /\bworkspace routing discovery unauthorized \(401\)|\brefresh token (?:has expired|was already used|was revoked)\b/iu.test(error?.message ?? '');
 }
 
 async function officialCodexModels(client) {
@@ -161,6 +176,28 @@ function displayUpstream(address, protocol) {
   return upstream.href;
 }
 
+function normalizeModelReasoning(value, models) {
+  if (value === undefined) return undefined;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new ModelConfigError('invalidModelReasoning');
+  }
+  const entries = [];
+  for (const slug of models) {
+    if (!Object.hasOwn(value, slug)) continue;
+    const row = value[slug];
+    if (!row || !Array.isArray(row.efforts) || row.efforts.some((effort) => !reasoningEfforts.includes(effort))) {
+      throw new ModelConfigError('invalidModelReasoning');
+    }
+    const efforts = reasoningEfforts.filter((effort) => row.efforts.includes(effort));
+    const defaultEffort = row.defaultEffort ?? null;
+    if (defaultEffort !== null && !efforts.includes(defaultEffort)) {
+      throw new ModelConfigError('invalidModelReasoning');
+    }
+    if (efforts.length) entries.push([slug, { efforts, defaultEffort }]);
+  }
+  return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
 function normalizeProvider(input) {
   if (!validText(input.name, 100)) throw new ModelConfigError('invalidName');
   const target = input.target ?? 'codex';
@@ -177,8 +214,12 @@ function normalizeProvider(input) {
   if (!models.includes(defaultModel)) throw new ModelConfigError('invalidDefaultModel');
   const note = optionalText(input.note, 240, 'invalidNote');
   const website = normalizeWebsite(input.website);
+  const avatarId = optionalText(input.avatarId, 24, 'invalidAvatar');
+  if (avatarId && !avatarIds.includes(avatarId)) throw new ModelConfigError('invalidAvatar');
+  const modelReasoning = target === 'codex' ? normalizeModelReasoning(input.modelReasoning, models) : undefined;
   return { name: input.name.trim(), protocol, upstream: upstream.href, models, defaultModel,
     ...(note ? { note } : {}), ...(website ? { website } : {}),
+    ...(avatarId ? { avatarId } : {}), ...(modelReasoning ? { modelReasoning } : {}),
     ...(target === 'dsh' ? { target } : {}) };
 }
 
@@ -239,28 +280,37 @@ async function writeAtomically(path, value) {
   }
 }
 
-function publicProfile({ id, name, protocol, upstream, models, defaultModel, credential, target, note, website }) {
+function publicProfile({ id, name, protocol, upstream, models, defaultModel, credential, target, note, website, avatarId, modelReasoning }) {
   return { id, name, protocol, upstream: displayUpstream(upstream, protocol), models, defaultModel, hasKey: Boolean(credential),
     ...(note ? { note } : {}), ...(website ? { website } : {}),
+    ...(avatarId ? { avatarId } : {}), ...(modelReasoning ? { modelReasoning } : {}),
     ...(target ? { target } : {}) };
 }
 
-function codexCatalog(models) {
+function codexCatalog(profile) {
+  const { modelReasoning } = profile;
   return {
-    models: models.map((slug, priority) => ({
-      slug,
-      display_name: slug,
-      base_instructions: 'You are a coding assistant. Use the available tools to work in the current project and report the result clearly.',
-      supported_reasoning_levels: [],
-      shell_type: 'shell_command',
-      visibility: 'list',
-      supported_in_api: true,
-      priority,
-      support_verbosity: false,
-      truncation_policy: { mode: 'tokens', limit: 10000 },
-      input_modalities: ['text'],
-      experimental_supported_tools: [],
-    })),
+    models: modelsInDefaultOrder(profile).map((slug, priority) => {
+      const reasoning = modelReasoning && Object.hasOwn(modelReasoning, slug) ? modelReasoning[slug] : undefined;
+      return {
+        slug,
+        display_name: slug,
+        base_instructions: 'You are a coding assistant. Use the available tools to work in the current project and report the result clearly.',
+        ...(reasoning ? {
+          default_reasoning_level: reasoning.defaultEffort ?? null,
+          t3_win7_default_reasoning_effort: reasoning.defaultEffort,
+        } : {}),
+        supported_reasoning_levels: (reasoning?.efforts ?? []).map((effort) => ({ effort, description: effort })),
+        shell_type: 'shell_command',
+        visibility: 'list',
+        supported_in_api: true,
+        priority,
+        support_verbosity: false,
+        truncation_policy: { mode: 'tokens', limit: 10000 },
+        input_modalities: ['text'],
+        experimental_supported_tools: [],
+      };
+    }),
   };
 }
 
@@ -280,8 +330,10 @@ export async function createModelConfigRuntime(root, safeStorage, findHarness = 
   const builtinCatalog = officialRuntime.catalog ?? new URL('../../codex-rs/models-manager/models.json', import.meta.url);
   const openCodex = officialRuntime.openCodex ?? openOfficialCodex;
   const requestOfficialModels = officialRuntime.requestModels ?? requestModels;
+  const apiBase = officialRuntime.apiBase ?? officialApiBase;
   let accountStatus = 'unknown';
   let login;
+  let loginOutcome;
   const homeRoot = join(root, 'codex-homes');
   const persisted = await readFile(store, 'utf8').catch((error) => {
     if (error.code === 'ENOENT') return '[]';
@@ -344,6 +396,7 @@ export async function createModelConfigRuntime(root, safeStorage, findHarness = 
       hasKey: Boolean(official.credential),
       accountStatus,
       loginPending: Boolean(login),
+      ...(loginOutcome ? { loginOutcome } : {}),
       configured: Boolean(official.managedLaunchArgs),
     };
   }
@@ -358,7 +411,7 @@ export async function createModelConfigRuntime(root, safeStorage, findHarness = 
       const models = (await apiCatalog()).filter((model) => profile.models.includes(model.slug));
       await writeAtomically(officialCatalog, JSON.stringify({ models }));
       routes.set(officialRoute(), {
-        upstream: new URL(officialApiBase + '/responses'),
+        upstream: new URL(apiBase + '/responses'),
         protocol: 'responses',
         models: profile.models,
         apiKey: decrypt(profile.credential),
@@ -412,7 +465,8 @@ export async function createModelConfigRuntime(root, safeStorage, findHarness = 
       },
       environment: [...environment, ...officialEnvironmentNames.map((name) => ({
         name,
-        value: name === 'T3_WIN7_OFFICIAL_CONNECTION_REVISION' ? profile.revision : '',
+        value: name === 'T3_WIN7_OFFICIAL_CONNECTION_REVISION' ? profile.revision :
+          name === 'T3_WIN7_OFFICIAL_CONNECTION_MODE' ? profile.mode : '',
         sensitive: false,
       }))],
     };
@@ -427,11 +481,46 @@ export async function createModelConfigRuntime(root, safeStorage, findHarness = 
     return expanded;
   }
 
-  function cancelOfficialLogin() {
-    if (!login) return;
-    clearTimeout(login.timer);
-    login.client.close();
+  async function cancelOfficialLogin(outcome, notify = true) {
+    const current = login;
+    if (!current) return;
     login = undefined;
+    clearTimeout(current.timer);
+    loginOutcome = outcome;
+    try {
+      if (notify) await current.client.request('account/login/cancel', { loginId: current.id });
+    } catch {
+      // A child that has already stopped cannot still complete a subsequent login.
+    } finally {
+      current.client.close();
+    }
+  }
+
+  async function settleOfficialLogin() {
+    const current = login;
+    if (!current) return false;
+    const completion = current.client.completed(current.id);
+    if (!completion) {
+      if (!current.client.stopped?.()) return false;
+      await cancelOfficialLogin('failed', false);
+      return true;
+    }
+
+    let status = accountStatus;
+    if (completion.success) {
+      const read = (client) => client.request('account/read', {});
+      try {
+        const { account } = await (current.client.stopped?.()
+          ? usingOfficialCodex(current.home, read)
+          : read(current.client));
+        status = account?.type === 'chatgpt' ? 'connected' : 'disconnected';
+      } catch (error) {
+        status = error.code === 'officialSessionExpired' || officialAuthRejected(error) ? 'expired' : 'unknown';
+      }
+    }
+    accountStatus = status;
+    await cancelOfficialLogin(completion.success && status === 'connected' ? 'connected' : 'failed', false);
+    return true;
   }
 
   async function usingOfficialCodex(home, fn) {
@@ -447,20 +536,31 @@ export async function createModelConfigRuntime(root, safeStorage, findHarness = 
   }
 
   async function refreshOfficialAccount(home, queryModels) {
-    return usingOfficialCodex(home, async (client) => {
-      const { account } = await client.request('account/read', {});
-      accountStatus = account?.type === 'chatgpt' ? 'connected' : 'disconnected';
-      return accountStatus === 'connected' && queryModels ? officialCodexModels(client) : [];
-    });
+    try {
+      return await usingOfficialCodex(home, async (client) => {
+        const { account } = await client.request('account/read', {});
+        accountStatus = account?.type === 'chatgpt' ? 'connected' : 'disconnected';
+        if (accountStatus !== 'connected' && loginOutcome === 'connected') loginOutcome = undefined;
+        return accountStatus === 'connected' && queryModels ? officialCodexModels(client) : [];
+      });
+    } catch (error) {
+      if (error.code === 'officialSessionExpired' || officialAuthRejected(error)) {
+        accountStatus = 'expired';
+        loginOutcome = undefined;
+        return [];
+      }
+      accountStatus = 'unknown';
+      throw error;
+    }
   }
 
   async function fetchOfficialApiModels(key) {
-    const result = await requestOfficialModels(new URL(officialApiBase + '/models'), key, diagnostics.signal);
+    const result = await requestOfficialModels(new URL(apiBase + '/models'), key, diagnostics.signal);
     const allowed = new Set(result.models);
     return (await apiCatalog()).map((model) => model.slug).filter((model) => allowed.has(model));
   }
 
-  function routeConfig({ upstream, protocol, models, credential, target }) {
+  function routeConfig({ upstream, protocol, models, credential, target, modelReasoning }) {
     const url = new URL(upstream);
     rejectProxyLoop(url);
     return {
@@ -469,6 +569,8 @@ export async function createModelConfigRuntime(root, safeStorage, findHarness = 
       models,
       apiKey: decrypt(credential),
       omitPromptCacheKey: target !== 'dsh' && protocol === 'responses',
+      configuredCodex: target !== 'dsh',
+      modelReasoning,
     };
   }
 
@@ -492,9 +594,10 @@ export async function createModelConfigRuntime(root, safeStorage, findHarness = 
     }
     const home = homeFor(profile.id);
     const catalog = join(home, 'models.json');
+    const configPath = join(home, 'config.toml');
     await mkdir(home, { recursive: true });
-    await writeAtomically(catalog, JSON.stringify(codexCatalog(modelsInDefaultOrder(profile))));
-    // 此目录属于独立实例，原版 Codex 的配置、登录和历史目录继续沿用。
+    await writeAtomically(catalog, JSON.stringify(codexCatalog(profile)));
+    // Keep settings that Codex writes back to each provider home.
     const config = [
       `model = ${JSON.stringify(profile.defaultModel)}`,
       'model_provider = "t3_chat_bridge"',
@@ -508,7 +611,42 @@ export async function createModelConfigRuntime(root, safeStorage, findHarness = 
       'requires_openai_auth = false',
       '',
     ];
-    await writeAtomically(join(home, 'config.toml'), config.join('\n'));
+    const original = await readFile(configPath, 'utf8').catch((error) => {
+      if (error.code === 'ENOENT') return '';
+      throw error;
+    });
+    const managedFields = new Map(config.filter((line) => line.includes(' = '))
+      .map((line) => [line.slice(0, line.indexOf(' = ')), line]));
+    if (!original) {
+      await writeAtomically(configPath, config.join('\n'));
+      return;
+    }
+    // Codex app-server preserves these bare keys when editing other sections.
+    const bridgeTable = '[model_providers.t3_chat_bridge]';
+    const fieldsByTable = new Map([
+      ['', ['model', 'model_provider', 'model_catalog_json']],
+      [bridgeTable, ['name', 'base_url', 'wire_api', 'supports_websockets', 'requires_openai_auth']],
+    ]);
+    const sections = original.split(/(?=^\s*\[+[^\r\n]+\]+[\t ]*(?:#[^\r\n]*)?\r?$)/mu);
+    if (sections[0].trimStart().startsWith('[')) sections.unshift('');
+    const saveSection = (section, table) => {
+      const keys = fieldsByTable.get(table);
+      if (!keys) return section;
+      fieldsByTable.delete(table);
+      const lines = section.replace(/\s*$/u, '').split(/\r?\n/u);
+      for (const key of keys) {
+        const assignment = new RegExp(`^\\s*${key}\\s*=`);
+        const index = lines.findIndex((line) => assignment.test(line));
+        if (index < 0) lines.push(managedFields.get(key));
+        else lines[index] = managedFields.get(key);
+      }
+      return `${lines.join('\n').trimStart()}\n\n`;
+    };
+    const updated = sections.map((section, index) => saveSection(section,
+      index === 0 ? '' : section.trimStart().split(/\r?\n/u, 1)[0].split('#', 1)[0].trim()));
+    if (fieldsByTable.has(bridgeTable)) updated.push(saveSection(bridgeTable, bridgeTable));
+    const next = updated.join('');
+    if (next !== original) await writeAtomically(configPath, next);
   }
 
   async function writeProvider(profile, id) {
@@ -588,22 +726,21 @@ export async function createModelConfigRuntime(root, safeStorage, findHarness = 
   }
 
   return {
-    close() { diagnostics.abort(); cancelOfficialLogin(); server.closeAllConnections(); server.close(); },
+    close() { diagnostics.abort(); void cancelOfficialLogin(undefined, false); server.closeAllConnections(); server.close(); },
     command(action, payload) {
       if (action === 'fetchModels' || action === 'testEndpoint') return inspectModels(action, payload);
       return serialize(async () => {
         switch (action) {
-          case 'officialStatus':
-            if (login?.client.completed()) {
-              accountStatus = login.client.completed()?.success ? 'connected' : 'disconnected';
-              cancelOfficialLogin();
+          case 'officialInspect':
+          case 'officialStatus': {
+            if (!(await settleOfficialLogin()) && !login && action === 'officialInspect') {
+              await refreshOfficialAccount(officialHome(payload?.current), false);
             }
             return officialProfile();
-          case 'officialInspect':
-            if (!login) await refreshOfficialAccount(officialHome(payload?.current), false);
-            return officialProfile();
+          }
           case 'officialStartLogin': {
-            cancelOfficialLogin();
+            await cancelOfficialLogin('cancelled');
+            loginOutcome = undefined;
             const home = officialHome(payload?.current);
             if (!home || !officialRuntime.openBrowser) throw new ModelConfigError('officialConnectionFailed');
             await mkdir(home, { recursive: true });
@@ -611,12 +748,19 @@ export async function createModelConfigRuntime(root, safeStorage, findHarness = 
             try {
               await client.initialize();
               const result = await client.request('account/login/start', { type: 'chatgpt' });
-              const url = new URL(result.authUrl);
-              if (url.origin !== 'https://auth.openai.com' || url.username || url.password) {
+              const url = URL.parse(result?.authUrl);
+              if (!url || result.type !== 'chatgpt' || typeof result.loginId !== 'string' || !result.loginId ||
+                url.origin !== 'https://auth.openai.com' || url.username || url.password) {
                 throw new ModelConfigError('officialConnectionFailed');
               }
               await officialRuntime.openBrowser(url.href);
-              login = { client, timer: setTimeout(cancelOfficialLogin, 300000) };
+              const current = { client, id: result.loginId, home };
+              login = current;
+              current.timer = setTimeout(() => {
+                void serialize(async () => {
+                  if (login === current && !(await settleOfficialLogin())) await cancelOfficialLogin('timedOut');
+                });
+              }, officialRuntime.loginTimeoutMs ?? 300000);
               return officialProfile();
             } catch (error) {
               client.close();
@@ -626,13 +770,19 @@ export async function createModelConfigRuntime(root, safeStorage, findHarness = 
           case 'officialRevealKey':
             return decrypt(official.credential) ?? '';
           case 'officialCancelLogin':
-            cancelOfficialLogin();
+            if (!(await settleOfficialLogin())) await cancelOfficialLogin('cancelled');
+            return officialProfile();
+          case 'officialLogout':
+            await cancelOfficialLogin('cancelled');
+            await usingOfficialCodex(officialHome(payload?.current), (client) => client.request('account/logout'));
+            accountStatus = 'disconnected';
+            loginOutcome = undefined;
             return officialProfile();
           case 'officialApply': {
             if (officialRollback) throw new ModelConfigError('officialConnectionFailed');
             const { mode, apiKey, current } = payload ?? {};
             if (mode !== 'account' && mode !== 'api') throw new ModelConfigError('officialConnectionFailed');
-            cancelOfficialLogin();
+            await cancelOfficialLogin('cancelled');
             const next = { mode, credential: official.credential, models: [], port: official.port,
               routeToken: official.routeToken };
             if (mode === 'api') {
@@ -650,13 +800,15 @@ export async function createModelConfigRuntime(root, safeStorage, findHarness = 
               if (next.models.length === 0) throw new ModelConfigError('officialNoModels');
             } else {
               next.models = await refreshOfficialAccount(officialHome(current), true);
-              if (accountStatus !== 'connected') throw new ModelConfigError('officialSignInRequired');
+              if (accountStatus !== 'connected') throw new ModelConfigError(accountStatus === 'expired'
+                ? 'officialSessionExpired' : 'officialSignInRequired');
             }
             return draftOfficial(next, current);
           }
           case 'officialFinish':
             if (officialRollback && payload?.operationId === officialRollback.operationId) {
               if (!payload.success) await writeOfficial(officialRollback.previous);
+              else if (official.mode === 'account' && loginOutcome === 'connected') loginOutcome = undefined;
               officialRollback = undefined;
             }
             return officialProfile();
@@ -666,7 +818,8 @@ export async function createModelConfigRuntime(root, safeStorage, findHarness = 
             let models;
             if (official.mode === 'account') {
               models = await refreshOfficialAccount(officialHome(current), true);
-              if (accountStatus !== 'connected') throw new ModelConfigError('officialSignInRequired');
+              if (accountStatus !== 'connected') throw new ModelConfigError(accountStatus === 'expired'
+                ? 'officialSessionExpired' : 'officialSignInRequired');
             } else {
               const key = decrypt(official.credential);
               if (!key) throw new ModelConfigError('invalidKey');
@@ -691,7 +844,11 @@ export async function createModelConfigRuntime(root, safeStorage, findHarness = 
             const { id: oldId, apiKey, clearKey } = payload;
             const old = oldId && providers.get(oldId);
             if (oldId && !old) throw new ModelConfigError('providerMissing');
-            const next = normalizeProvider(payload);
+            const next = normalizeProvider({
+              ...payload,
+              avatarId: payload.avatarId === undefined ? old?.avatarId : payload.avatarId,
+              modelReasoning: payload.modelReasoning === undefined ? old?.modelReasoning : payload.modelReasoning,
+            });
             if (old && old.target !== next.target) throw new ModelConfigError('invalidTarget');
             const harness = next.target === 'dsh' ? await findHarness() : undefined;
             if (next.target === 'dsh' && !harness) throw new ModelConfigError('harnessUnavailable');
@@ -736,6 +893,12 @@ export async function createModelConfigRuntime(root, safeStorage, findHarness = 
                 displayName: saved.name,
                 enabled: true,
                 config: { setupMode: 'existing', homePath: homeFor(id), customModels: modelsInDefaultOrder(saved) },
+                // T3 watches instance settings. Invalidate its CLI probe even if the model names match.
+                ...(saved.modelReasoning ? { environment: [{
+                  name: 'T3_WIN7_MODEL_REASONING_REVISION',
+                  value: createHash('sha256').update(JSON.stringify(saved.modelReasoning)).digest('hex'),
+                  sensitive: false,
+                }] } : {}),
               },
             };
           }

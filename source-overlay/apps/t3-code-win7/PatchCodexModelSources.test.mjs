@@ -21,8 +21,10 @@ const providers = asset('_chat.settings.providers-CMJUN38O.js');
 const picker = asset('ProviderModelPicker-B7CXEIAV.js');
 const utils = asset('utils-CwRPUyFv.js');
 const timeline = asset('useTimelineFollow-LhvEtkdi.js');
+const chat = asset('_chat-DP8lnLFE.js');
+const metadataContract = join(dist, 'ManagedEndpointRuntime-BwLSmT4D.mjs');
 const files = [
-  server, providers, picker, utils, timeline,
+  server, providers, picker, utils, timeline, metadataContract,
   ...['main-fgzYaqEM.js', 'zh-P9d3p48U.js', 'welcome-Kik81_s2.js', '_chat-DP8lnLFE.js',
     '_chat.settings-DQE-vk1K.js', 'SettingsPanels-C-TkVbjc.js',
     'AddProviderInstanceDialog-tcLOmk1i.js', 'ProviderSettingsForm-BcrF3pSC.js',
@@ -38,7 +40,7 @@ try {
   patchModelConfigWeb(scratch);
   patchChineseLocale(scratch);
   patchCodexModelSources(scratch);
-  for (const file of [server, providers, picker, utils, timeline]) {
+  for (const file of [server, providers, picker, utils, timeline, chat, metadataContract]) {
     const result = spawnSync(process.execPath, ['--check', join(scratch, file)], { encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
   }
@@ -100,6 +102,31 @@ try {
   assert.equal(officialModels(legacy, [], ''), upstreamModels);
   assert.deepEqual(Array.from(officialModels(legacy, [], 'managed')), []);
   assert.deepEqual(Array.from(officialModels({ ...legacy, auth: { status: 'unauthenticated' } }, [], '')), []);
+  const signedOut = { ...legacy, auth: { status: 'unauthenticated' } };
+  assert.deepEqual(Array.from(officialModels(signedOut, ['one'], 'managed')), []);
+  assert.deepEqual(Array.from(officialModels(signedOut, ['one'], 'managed', true), ({ slug }) => slug), ['one']);
+
+  const identityHelper = portion(read(server), 'function t3Win7CodexSessionMetadata', 'function providerThreadFromCodexThread');
+  const identity = runInNewContext(`${identityHelper};t3Win7CodexSessionMetadata`);
+  const currentIdentity = identity({ cwd: 'C:\\repo', model: 'same-slug', effort: 'high',
+    modelProvider: 't3win7_official_api', sandboxPolicy: { type: 'workspaceWrite' }, approvalPolicy: 'on-request',
+    activePermissionProfile: { id: 'project-restricted' } });
+  assert.equal(currentIdentity.modelProvider, 't3win7_official_api');
+  assert.equal(currentIdentity.effort, 'high');
+  assert.equal(currentIdentity.sandbox, 'workspaceWrite');
+  assert.equal(currentIdentity.permissionProfile, 'project-restricted');
+  const sessionView = runInNewContext(`${portion(read(chat), 'function T3Win7CurrentCodexSession', 'function oU(')};
+      T3Win7CurrentCodexSession`, { useT3Win7Locale: () => (key) => key,
+    $: { jsx: (tag, props) => ({ tag, props }) }, tH: 'section' });
+  const view = sessionView({ settings: currentIdentity, source: 'Official ChatGPT account', draftCwd: 'wrong' });
+  assert.equal(view.props.title, 'Current session');
+  assert.deepEqual(Array.from(view.props.children.props.children, (row) => row.props.children),
+    ['Working directory', 'C:\\repo', 'Model', 'same-slug', 'Model source', 'Official OpenAI API Key',
+      'Reasoning', 'High', 'Permissions', 'project-restricted · Workspace write · On request']);
+  const external = sessionView({ settings: { modelProvider: 'cli_provider' }, source: 'Official ChatGPT account' });
+  assert.match(JSON.stringify(external), /cli_provider/);
+  assert.doesNotMatch(JSON.stringify(external), /Official ChatGPT account/);
+  assert.match(JSON.stringify(sessionView({})), /Not provided/);
 
   const selection = portion(read(utils), 'function t3Win7IsCodexProfile', 'function irt');
   const resolveMissing = runInNewContext(`${selection};Y5`, { V5: () => [] });

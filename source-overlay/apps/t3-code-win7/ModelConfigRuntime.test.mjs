@@ -47,6 +47,7 @@ async function startUpstream(t, label) {
 
 async function startResponsesUpstream(t) {
   const requests = [];
+  const modelRequests = [];
   const { promise: cancelled, resolve: onCancel } = Promise.withResolvers();
   const frame = Buffer.from([
     ': heartbeat',
@@ -60,6 +61,12 @@ async function startResponsesUpstream(t) {
     '',
   ].join('\r\n'));
   const server = createServer(async (req, res) => {
+    if (req.method === 'GET' && req.url === '/v1/models') {
+      modelRequests.push({ path: req.url, key: req.headers.authorization });
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ data: [{ id: 'gpt-5.5' }] }));
+      return;
+    }
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const body = JSON.parse(Buffer.concat(chunks));
@@ -81,7 +88,7 @@ async function startResponsesUpstream(t) {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => { server.closeAllConnections(); server.close(); });
-  return { upstream: `http://127.0.0.1:${server.address().port}/v1/responses`, requests, frame, cancelled };
+  return { upstream: `http://127.0.0.1:${server.address().port}/v1/responses`, requests, modelRequests, frame, cancelled };
 }
 
 async function save(runtime, profile, success = true) {
@@ -108,11 +115,13 @@ test('官方 API 只使用内置 Codex 目录与密钥可见模型的交集，�
   t.after(async () => { runtime.close(); await rm(root, { recursive: true, force: true }); });
   const current = { driver: 'codex', displayName: 'My Codex', config: {
     launchArgs: '--disable hooks', homePath: home, binaryPath: 'custom-codex',
-  }, environment: [{ name: 'CUSTOM', value: 'kept' }, { name: 'OPENAI_API_KEY', valueRedacted: true }] };
+  }, environment: [{ name: 'CUSTOM', value: 'kept' }, { name: 'OPENAI_API_KEY', valueRedacted: true },
+    { name: 'CODEX_APP_SERVER_LOGIN_ISSUER', value: 'https://issuer.example.invalid' }] };
   const draft = await runtime.command('officialApply', { mode: 'api', apiKey: credentials[0], current });
   assert.equal(draft.id, 'codex');
   assert.equal(draft.instance.displayName, 'My Codex');
   assert.equal(draft.instance.config.homePath, home);
+  assert.equal(draft.instance.environment.find(({ name }) => name === 'CODEX_APP_SERVER_LOGIN_ISSUER').value, '');
   assert.equal(draft.instance.config.binaryPath, 'custom-codex');
   assert.equal(draft.instance.environment[0].value, 'kept');
   assert.equal(draft.instance.environment.find((entry) => entry.name === 'OPENAI_API_KEY').value, '');
@@ -149,6 +158,35 @@ test('官方 API 只使用内置 Codex 目录与密钥可见模型的交集，�
   assert.ok(draft.instance.config.launchArgs.includes(`http://127.0.0.1:${port}/${routeToken}/v1`));
 });
 
+test('官方 API 密钥独立调用 Responses，ChatGPT 凭据不参与转发', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 't3-official-responses-'));
+  const fixture = await startResponsesUpstream(t);
+  const credential = 'fixture-only-official-key';
+  const runtime = await createModelConfigRuntime(root, safeStorage, undefined, {
+    accountHome: join(root, 'codex-home'), apiBase: new URL('./', fixture.upstream).href.replace(/\/$/u, ''),
+    openCodex() { throw new Error('The API key path must not start the ChatGPT account process'); },
+  });
+  t.after(async () => { runtime.close(); await rm(root, { recursive: true, force: true }); });
+  const draft = await runtime.command('officialApply', { mode: 'api', apiKey: credential });
+  assert.deepEqual(fixture.modelRequests, [{ path: '/v1/models', key: `Bearer ${credential}` }]);
+  await runtime.command('officialFinish', { operationId: draft.operationId, success: true });
+  const { port, routeToken } = JSON.parse(await readFile(join(root, 'official.json'), 'utf8'));
+  const responses = `http://127.0.0.1:${port}/${routeToken}/v1/responses`;
+  const body = { model: 'gpt-5.5', input: 'fixture', stream: true };
+  const send = (input) => fetch(responses, {
+    method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer downstream-only' },
+    body: JSON.stringify(input), signal: AbortSignal.timeout(5000),
+  });
+  const reply = await send(body);
+  assert.equal(reply.status, 200);
+  assert.deepEqual(Buffer.from(await reply.arrayBuffer()), fixture.frame);
+  assert.deepEqual(fixture.requests, [{ path: '/v1/responses', body, key: `Bearer ${credential}` }]);
+  const rejected = await send({ ...body, input: 'reject' });
+  assert.equal(rejected.status, 429);
+  assert.equal(rejected.headers.get('x-request-id'), 'req-fixture-429');
+  assert.equal((await rejected.json()).error.code, 'rate_limit');
+});
+
 test('ChatGPT 登录回调限制域名并使用同一个官方 Codex 的会话目录', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 't3-official-account-'));
   const requests = [];
@@ -162,10 +200,10 @@ test('ChatGPT 登录回调限制域名并使用同一个官方 Codex 的会话�
     return {
       initialize: async () => {},
       close: () => { closed++; },
-      completed: () => signedIn ? { success: true } : undefined,
+      completed: (loginId) => signedIn && loginId === 'test-login' ? { success: true } : undefined,
       request: async (method, params) => {
         requests.push({ method, params });
-        if (method === 'account/login/start') return { authUrl };
+        if (method === 'account/login/start') return { type: 'chatgpt', loginId: 'test-login', authUrl };
         if (method === 'account/read') return { account: signedIn ? { type: 'chatgpt' } : null };
         if (method === 'model/list') return params.cursor ? { data: [{ model: 'second' }, { model: 'first' }] }
           : { data: [{ model: 'first' }], nextCursor: 'next' };
@@ -194,6 +232,84 @@ test('ChatGPT 登录回调限制域名并使用同一个官方 Codex 的会话�
   assert.deepEqual(homes, [shared, shared, shared]);
   assert.equal((await runtime.command('officialFinish', { operationId: draft.operationId, success: true })).mode, 'account');
   assert.equal(closed, 3);
+});
+
+test('ChatGPT 登录取消、过期、进程退出及退出账号后重新打开的状态', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 't3-official-lifecycle-'));
+  const sessions = [];
+  let account = { type: 'chatgpt' };
+  let accountError;
+  const options = {
+    accountHome: join(root, 'codex-home'), loginTimeoutMs: 25, openBrowser: async () => {},
+    openCodex() {
+      const session = { id: `login-${sessions.length}`, requests: [], closed: false };
+      sessions.push(session);
+      return {
+        initialize: async () => {},
+        stopped: () => session.exited,
+        completed: (id) => session.completion?.loginId === id ? session.completion : undefined,
+        close: () => { session.closed = true; },
+        request: async (method, params) => {
+          session.requests.push([method, params]);
+          if (method === 'account/login/start') return { type: 'chatgpt', loginId: session.id, authUrl: 'https://auth.openai.com/authorize' };
+          if (method === 'account/login/cancel') return { status: 'canceled' };
+          if (method === 'account/read') {
+            if (accountError) throw accountError;
+            return { account };
+          }
+          if (method === 'account/logout') { account = null; accountError = undefined; return {}; }
+          throw new Error(method);
+        },
+      };
+    },
+  };
+  const runtime = await createModelConfigRuntime(root, safeStorage, undefined, options);
+  t.after(async () => { runtime.close(); await rm(root, { recursive: true, force: true }); });
+  assert.equal((await runtime.command('officialInspect')).accountStatus, 'connected');
+  await runtime.command('officialStartLogin');
+  const canceled = sessions.at(-1);
+  assert.equal((await runtime.command('officialCancelLogin')).loginOutcome, 'cancelled');
+  assert.deepEqual(canceled.requests.at(-1), ['account/login/cancel', { loginId: canceled.id }]);
+  assert.equal(canceled.closed, true);
+  canceled.completion = { loginId: canceled.id, success: true };
+  await runtime.command('officialStartLogin');
+  const failed = sessions.at(-1);
+  failed.completion = canceled.completion;
+  assert.equal((await runtime.command('officialStatus')).loginPending, true);
+  failed.exited = true;
+  assert.equal((await runtime.command('officialStatus')).loginOutcome, 'failed');
+  await runtime.command('officialStartLogin');
+  const expired = sessions.at(-1);
+  await new Promise((resolve) => setTimeout(resolve, 55));
+  assert.equal((await runtime.command('officialStatus')).loginOutcome, 'timedOut');
+  assert.equal(expired.closed, true);
+  accountError = new Error('Your access token could not be refreshed because your refresh token has expired.');
+  assert.equal((await runtime.command('officialInspect')).accountStatus, 'expired');
+  await assert.rejects(runtime.command('officialApply', { mode: 'account' }), { code: 'officialSessionExpired' });
+  accountError = new Error('workspace routing discovery timed out');
+  await assert.rejects(runtime.command('officialInspect'), accountError);
+  assert.equal((await runtime.command('officialStatus')).accountStatus, 'unknown');
+  assert.equal((await runtime.command('officialLogout')).accountStatus, 'disconnected');
+  assert.equal(sessions.at(-1).requests.at(-1)[0], 'account/logout');
+  runtime.close();
+  const reopened = await createModelConfigRuntime(root, safeStorage, undefined, options);
+  t.after(() => reopened.close());
+  assert.equal((await reopened.command('officialInspect')).accountStatus, 'disconnected');
+  await reopened.command('officialStartLogin');
+  const completed = sessions.at(-1);
+  account = { type: 'chatgpt' };
+  completed.completion = { loginId: completed.id, success: true };
+  completed.exited = true;
+  await new Promise((resolve) => setTimeout(resolve, 55));
+  const completedStatus = await reopened.command('officialStatus');
+  assert.equal(completedStatus.loginOutcome, 'connected');
+  assert.equal(completedStatus.accountStatus, 'connected');
+  assert.equal(completed.requests.some(([method]) => method === 'account/login/cancel'), false);
+  reopened.close();
+
+  const afterAuthorization = await createModelConfigRuntime(root, safeStorage, undefined, options);
+  t.after(() => afterAuthorization.close());
+  assert.equal((await afterAuthorization.command('officialInspect')).accountStatus, 'connected');
 });
 
 test('模型列表与测速使用当前地址的同源 GET，并保护已保存的密钥', async (t) => {
@@ -269,6 +385,9 @@ test('供应商默认模型与本地资料可恢复并回退，旧资料沿用�
   const input = { ...profile, defaultModel: 'second', note: ' 公司账号 ', website: 'https://example.test' };
   const change = await save(runtime, input);
   const home = change.instance.config.homePath;
+  const configPath = join(home, 'config.toml');
+  const unrelatedConfig = '\n[features]\nmemories = true\n\n[plugins."qa@local"]\nenabled = false\n';
+  await writeFile(configPath, (await readFile(configPath, 'utf8')) + unrelatedConfig);
   assert.deepEqual(change.instance.config.customModels, ['second', 'first']);
   assert.match(await readFile(join(home, 'config.toml'), 'utf8'), /^model = "second"$/m);
   const catalog = JSON.parse(await readFile(join(home, 'models.json'), 'utf8'));
@@ -289,6 +408,7 @@ test('供应商默认模型与本地资料可恢复并回退，旧资料沿用�
   assert.deepEqual(restored.models, ['first', 'second']);
   assert.equal(restored.defaultModel, 'second');
   assert.equal(restored.note, '公司账号');
+  assert.ok((await readFile(configPath, 'utf8')).includes(unrelatedConfig));
   assert.equal(restored.website, 'https://example.test/');
   const cleared = await save(runtime, { ...input, note: '', website: '' });
   const [updated] = await runtime.command('list');
