@@ -311,9 +311,12 @@ test('Claude 远端绑定创建独立实例，换址清除敏感字段且保留�
   const clear = mutation({ ...form, clearKey: true }, result[0], id);
   assert.equal(clear.instance.environment.at(-1).value, '');
   assert.equal(clear.instance.environment.at(-1).valueRedacted, undefined);
-  const moved = mutation({ ...form, upstream: 'http://127.0.0.1:8080/v1/messages', apiKey: '' }, result[0], id);
-  assert.equal(moved.instance.environment.at(-1).valueRedacted, undefined);
-  for (const upstream of ['http://example.test/v1/messages', 'https://u:p@example.test/v1/messages',
+  for (const origin of ['http://127.0.0.1:8080', 'http://192.0.2.10:8080', 'http://[2001:db8::10]:8080', 'http://example.test']) {
+    const moved = mutation({ ...form, upstream: `${origin}/v1/messages`, apiKey: '' }, result[0], id);
+    assert.equal(moved.instance.environment[0].value, origin);
+    assert.equal(moved.instance.environment.at(-1).valueRedacted, undefined);
+  }
+  for (const upstream of ['ftp://example.test/v1/messages', 'http://u:p@example.test/v1/messages',
     'https://example.test//v1/messages', 'https://example.test/v1/messages?', 'https://example.test/v1/messages#', 'https://example.test/v1/responses']) {
     assert.throws(() => mutation({ ...form, upstream }, undefined, id), { message: 'invalidMessagesEndpoint' });
   }

@@ -153,8 +153,7 @@ function parseUpstream(address, protocol) {
   } catch {
     throw new ModelConfigError(invalidEndpoint);
   }
-  const loopback = upstream.hostname === '127.0.0.1' || upstream.hostname === '[::1]';
-  if ((upstream.protocol !== 'https:' && !(upstream.protocol === 'http:' && loopback)) ||
+  if ((upstream.protocol !== 'https:' && upstream.protocol !== 'http:') ||
       upstream.username || upstream.password || upstream.search || upstream.hash) {
     throw new ModelConfigError(invalidEndpoint);
   }

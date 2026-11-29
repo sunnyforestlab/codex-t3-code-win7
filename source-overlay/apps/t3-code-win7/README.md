@@ -75,7 +75,7 @@ Win7 采用传统提权沙箱。在 `%LOCALAPPDATA%\T3 Code Win7\codex\config.to
 
 打开 **设置 → 模型供应商**。「官方」可以使用 ChatGPT 账号或 OpenAI API Key，两种方式选一。「第三方供应商」用于添加自定义接口。聊天中的 Codex 模型按来源显示，同名模型也可以分别选择。现有第三方会话保留原来源。切换官方认证方式后，后续官方请求使用新凭据。其他 Agent 可从「Agent 实例」管理。
 
-填写供应商名称、上游协议和以 `/v1` 结尾的 API 地址。应用会补全 `/chat/completions` 或 `/responses`，也兼容已保存的完整地址。可「获取模型列表」并勾选，也可「手动添加」模型 ID。保存后从聊天模型选择器选用。「管理与测速」请求 `/models` 并显示响应耗时。上游须提供流式响应，支持 HTTPS 和本机 `127.0.0.1`、`[::1]` 的 HTTP。API 密钥默认隐藏，点击眼睛图标可切换显隐。编辑本机供应商时，同地址、同协议留空会保留密钥，勾选「清除已保存的 API 密钥」会移除它。
+填写供应商名称、上游协议和以 `/v1` 结尾的 API 地址。应用会补全 `/chat/completions` 或 `/responses`，也兼容已保存的完整地址。可「获取模型列表」并勾选，也可「手动添加」模型 ID。保存后从聊天模型选择器选用。「管理与测速」请求 `/models` 并显示响应耗时。上游须提供流式响应，从 rc.5 起，局域网 IPv4、公网 IPv4、IPv6 和域名均支持 HTTP 或 HTTPS。API 密钥默认隐藏，点击眼睛图标可切换显隐。编辑本机供应商时，同地址、同协议留空会保留密钥，勾选「清除已保存的 API 密钥」会移除它。
 
 桌面主进程在启动时恢复供应商并启动回环代理。供应商使用所选 Agent。选择 DeepSeek Harness 时需先安装 Win7 兼容版本。已配置旧版 Harness 的供应商可重新保存以更新启动路径。代理向原生 Responses 上游转发请求和事件流，向 Chat Completions 上游执行[协议转换](../t3-code-win7-proxy/README.md)。旧供应商默认继续使用 Chat Completions。API 密钥经 Windows 系统凭据加密保存在 `%LOCALAPPDATA%\T3 Code Win7\t3\model-config\providers.json`。删除供应商会停止其后续代理请求，并保留原 Codex 会话文件。
 

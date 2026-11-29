@@ -21,7 +21,7 @@ const T3Win7ModelConfigText = {
     target: 'Agent',
     dsh: 'DeepSeek Harness',
     binaryPath: 'Claude Code binary path on this environment',
-    invalidMessagesEndpoint: 'Enter an HTTPS or loopback HTTP URL ending in /v1.',
+    invalidMessagesEndpoint: 'Enter an HTTP or HTTPS URL ending in /v1.',
     invalidBinaryPath: 'Enter a valid Claude Code binary path.',
     harnessUnavailable: 'The Win7 DeepSeek Harness installation was not found.',
     invalidTarget: 'Select an agent when adding a provider.',
@@ -74,8 +74,8 @@ const T3Win7ModelConfigText = {
     removed: 'Provider deleted.',
     invalidName: 'Enter a provider name (up to 100 characters).',
     invalidProtocol: 'Select an upstream protocol.',
-    invalidChatEndpoint: 'Enter an HTTPS or loopback HTTP URL ending in /v1.',
-    invalidResponsesEndpoint: 'Enter an HTTPS or loopback HTTP URL ending in /v1.',
+    invalidChatEndpoint: 'Enter an HTTP or HTTPS URL ending in /v1.',
+    invalidResponsesEndpoint: 'Enter an HTTP or HTTPS URL ending in /v1.',
     invalidKey: 'Enter a valid API key.',
     invalidModels: 'Enter at least one model ID, one per line.',
     encryptionUnavailable: 'System credential encryption is unavailable.',
@@ -109,7 +109,7 @@ const T3Win7ModelConfigText = {
     target: 'Agent',
     dsh: 'DeepSeek Harness',
     binaryPath: '此环境上的 Claude Code 程序路径',
-    invalidMessagesEndpoint: '请输入以 /v1 结尾的 HTTPS 或本机回环 HTTP 地址。',
+    invalidMessagesEndpoint: '请输入以 /v1 结尾的 HTTP 或 HTTPS 地址。',
     invalidBinaryPath: '请输入有效的 Claude Code 程序路径。',
     harnessUnavailable: '未找到 Win7 DeepSeek Harness 安装。',
     invalidTarget: '请在添加供应商时选择下游 Agent。',
@@ -162,8 +162,8 @@ const T3Win7ModelConfigText = {
     removed: '已删除供应商。',
     invalidName: '请输入供应商名称（最多 100 字符）。',
     invalidProtocol: '请选择上游协议。',
-    invalidChatEndpoint: '请输入以 /v1 结尾的 HTTPS 或本机回环 HTTP 地址。',
-    invalidResponsesEndpoint: '请输入以 /v1 结尾的 HTTPS 或本机回环 HTTP 地址。',
+    invalidChatEndpoint: '请输入以 /v1 结尾的 HTTP 或 HTTPS 地址。',
+    invalidResponsesEndpoint: '请输入以 /v1 结尾的 HTTP 或 HTTPS 地址。',
     invalidKey: '请输入有效的 API 密钥。',
     invalidModels: '请至少填写一个模型 ID，每行一个。',
     encryptionUnavailable: '系统凭据加密不可用。',
@@ -287,8 +287,7 @@ function T3Win7ClaudeMutation(form, old, id) {
   }
   let endpoint;
   try { endpoint = T3Win7ProviderBaseUrl(form.upstream, 'messages'); } catch { fail('invalidMessagesEndpoint'); }
-  const loopback = endpoint.hostname === '127.0.0.1' || endpoint.hostname === '[::1]';
-  if (!valid(form.upstream, 2048) || (endpoint.protocol !== 'https:' && !(endpoint.protocol === 'http:' && loopback)) ||
+  if (!valid(form.upstream, 2048) || (endpoint.protocol !== 'https:' && endpoint.protocol !== 'http:') ||
       endpoint.username || endpoint.password || form.upstream.includes('?') || form.upstream.includes('#') ||
       !endpoint.pathname.endsWith('/v1') || endpoint.pathname.endsWith('//v1')) fail('invalidMessagesEndpoint');
   const rootPath = endpoint.pathname.slice(0, -'/v1'.length);

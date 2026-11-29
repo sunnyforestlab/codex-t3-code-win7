@@ -2,7 +2,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [日本語](README.ja.md)
 
-[Download v0.1.0-rc.4 for Windows 7 SP1 x64](https://github.com/sunnyforestlab/codex-t3-win7/releases/tag/v0.1.0-rc.4)
+[Download v0.1.0-rc.5 for Windows 7 SP1 x64](https://github.com/sunnyforestlab/codex-t3-win7/releases/tag/v0.1.0-rc.5)
 
 This community port brings the **T3 Code 0.1.10 desktop app and Codex CLI 0.171.0 backend** to **Windows 7 SP1 x64**. In T3's Model configuration panel, you can add a model provider, select a model, and ask Codex to run commands and edit project files in the sandbox. The desktop app's local proxy supports two streaming interfaces. It can forward Responses requests directly or translate them to Chat Completions and convert the replies and tool calls back to the format Codex uses.
 
@@ -10,6 +10,9 @@ This community port brings the **T3 Code 0.1.10 desktop app and Codex CLI 0.171.
 
 ## Changes in this port
 
+- **Improved Simplified Chinese support.** More common screens, settings, and session actions are localized. Settings and shortcuts can be searched in Chinese or English. The command palette waits for the Chinese input method to commit text before running the selected command.
+- **Closer T3 Code integration with Codex.** Resume a Codex CLI session from T3 using the same thread. T3 can reload approvals after reconnecting and run Codex reviews from the diff panel in the selected Git worktree. Findings can open the relevant line and be added to a fix draft for confirmation.
+- **Third-party provider URLs in rc.5.** HTTP and HTTPS endpoints accept LAN and public IPv4 addresses, IPv6 addresses, and hostnames. The settings UI and runtime apply the same validation.
 - **T3 Code privacy fixes in v0.1.0-rc.4.** This build removes built-in usage telemetry and disables the built-in T3 Connect trace exporter. Deleting a conversation clears its messages, search entries, and related history from the local T3 database. The app also cleans up conversations deleted by older builds. Codex CLI manages its native session history separately.
 - **Model configuration by environment.** Open **Settings → Model providers** to manage your connections. The bundled Codex CLI and a separately installed DeepSeek Harness can use the local proxy with Responses passthrough or Chat Completions translation. For Claude Code running in a connected remote T3 environment, the same page supports configuring an Anthropic Messages-compatible upstream. [Model provider details](source-overlay/apps/t3-code-win7/README.md#模型供应商)
 - **Text conversation handoff.** Use `T3.cmd thread export` to save a completed text conversation as JSON, then use `T3.cmd thread import` to resume it on another computer or in a different project. The handoff preserves the conversation title, messages, and their order.
@@ -26,7 +29,7 @@ This community port brings the **T3 Code 0.1.10 desktop app and Codex CLI 0.171.
 
 ## Get the source
 
-The source tree includes the November 29, 2026 review candidate for the existing diff panel. It can review uncommitted changes or compare against a target branch in the selected worktree. Findings with valid locations open the corresponding file and line, and a single finding can be copied into a repair draft for confirmation. The download above still points to v0.1.0-rc.2. [Build inputs and verification](BUILD.md#差异审查候选的源码与构建核对)
+The source tree includes the November 29, 2026 review candidate for the existing diff panel. It can review uncommitted changes or compare against a target branch in the selected worktree. Findings with valid locations open the corresponding file and line, and a single finding can be copied into a repair draft for confirmation. [Build inputs and verification](BUILD.md#差异审查候选的源码与构建核对)
 
 To build the port, check out the pinned upstream revisions and apply the Windows 7 changes on a modern Windows build machine. The build uses the upstream T3 installer to extract the desktop and server files, which are included in the assembled package. [Build instructions and pinned inputs (Chinese)](BUILD.md)
 
@@ -43,6 +46,8 @@ The three direct checks covered starting and stopping the Codex backend as a sta
 
 ## Package availability
 
+The prerelease includes a Windows 7 SP1 x64 installer, a portable ZIP, and a SHA-256 manifest. The release passed 25 automated tests and four patch checks. This build still awaits a separate Windows 7 installation and GUI retest.
+
 The [v0.1.0-rc.4 prerelease](https://github.com/sunnyforestlab/codex-t3-win7/releases/tag/v0.1.0-rc.4) includes the privacy fixes. The bundled runtime on Windows 7 SP1 x64 sent zero events to a controlled telemetry receiver and passed conversation deletion, cleanup of previously deleted records, and restart checks.
 
-The [v0.1.0-rc.2 prerelease](https://github.com/sunnyforestlab/codex-t3-code-win7/releases/tag/v0.1.0-rc.2) passed an in-place upgrade and a clean installation on two Windows 7 SP1 x64 VMs. Tests verified migration of a saved provider, independently routed duplicate model names to two controlled endpoints, and covered native folder selection and uninstall. Official authentication tests used controlled credentials. The release includes checksums, update details, and the standalone Chromium credits.
+The [v0.1.0-rc.2 prerelease](https://github.com/sunnyforestlab/codex-t3-win7/releases/tag/v0.1.0-rc.2) passed an in-place upgrade and a clean installation on two Windows 7 SP1 x64 VMs. Tests verified migration of a saved provider, independently routed duplicate model names to two controlled endpoints, and covered native folder selection and uninstall. Official authentication tests used controlled credentials. The release includes checksums, update details, and the standalone Chromium credits.

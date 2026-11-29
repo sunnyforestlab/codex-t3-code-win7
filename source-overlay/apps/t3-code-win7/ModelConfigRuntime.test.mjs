@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
+import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { createModelConfigRuntime, quoteCodexLaunchArg } from './ModelConfigRuntime.mjs';
@@ -14,7 +14,7 @@ const safeStorage = {
   decryptString: (value) => Buffer.from(value).map((byte) => byte ^ 0xff).toString(),
 };
 
-async function startUpstream(t, label) {
+async function startUpstream(t, label, host = '127.0.0.1') {
   const requests = [];
   const gates = new Map();
   const server = createServer(async (req, res) => {
@@ -30,11 +30,11 @@ async function startUpstream(t, label) {
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     res.end(`data: ${JSON.stringify({ choices: [{ delta: { content: `${label} ${body.model}` }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`);
   });
-  server.listen(0, '127.0.0.1');
+  server.listen(0, host);
   await once(server, 'listening');
   t.after(() => { server.closeAllConnections(); server.close(); });
   return {
-    upstream: `http://127.0.0.1:${server.address().port}/v1/chat/completions`,
+    upstream: `http://${host}:${server.address().port}/v1/chat/completions`,
     requests,
     hold(model) {
       const { promise: seen, resolve: received } = Promise.withResolvers();
@@ -45,7 +45,7 @@ async function startUpstream(t, label) {
   };
 }
 
-async function startResponsesUpstream(t) {
+async function startResponsesUpstream(t, host = '127.0.0.1') {
   const requests = [];
   const modelRequests = [];
   const { promise: cancelled, resolve: onCancel } = Promise.withResolvers();
@@ -85,10 +85,10 @@ async function startResponsesUpstream(t) {
       res.end(frame.subarray(split));
     }
   });
-  server.listen(0, '127.0.0.1');
+  server.listen(0, host);
   await once(server, 'listening');
   t.after(() => { server.closeAllConnections(); server.close(); });
-  return { upstream: `http://127.0.0.1:${server.address().port}/v1/responses`, requests, modelRequests, frame, cancelled };
+  return { upstream: `http://${host}:${server.address().port}/v1/responses`, requests, modelRequests, frame, cancelled };
 }
 
 async function save(runtime, profile, success = true) {
@@ -366,7 +366,7 @@ test('模型列表与测速使用当前地址的同源 GET，并保护已保存�
     await assert.rejects(runtime.command('fetchModels', { ...query, upstream: base + path + '/responses' }), { code });
   }
   assert(!requests.some(({ url }) => url === '/leak/models'));
-  await assert.rejects(runtime.command('fetchModels', { ...query, upstream: base.replace('127.0.0.1', 'example.test') + '/responses' }),
+  await assert.rejects(runtime.command('fetchModels', { ...query, upstream: base.replace('http:', 'ftp:') + '/responses' }),
     { code: 'invalidResponsesEndpoint' });
   assert.deepEqual((await runtime.command('list'))[0].models, ['model-a']);
 });
@@ -421,12 +421,12 @@ test('只有明确请求同一供应商的已保存地址和协议才返回密�
   const root = await mkdtemp(join(tmpdir(), 't3-model-config-'));
   const runtime = await createModelConfigRuntime(root, safeStorage);
   t.after(async () => { runtime.close(); await rm(root, { recursive: true, force: true }); });
-  const profile = { name: 'Reveal', upstream: 'https://example.test/v1/responses', protocol: 'responses', models: ['model-a'] };
+  const profile = { name: 'Reveal', upstream: 'http://[2001:db8::10]:8080/v1/responses', protocol: 'responses', models: ['model-a'] };
   const { id } = await save(runtime, { ...profile, apiKey: 'test-key' });
   const [saved] = await runtime.command('list');
   assert.equal(saved.hasKey, true);
   assert.equal(saved.apiKey, undefined);
-  assert.equal(saved.upstream, 'https://example.test/v1');
+  assert.equal(saved.upstream, 'http://[2001:db8::10]:8080/v1');
   assert.equal(await runtime.command('revealKey', { ...saved, upstream: `${saved.upstream}/` }), 'test-key');
   await assert.rejects(runtime.command('revealKey', { ...saved, id: 'missing' }), { code: 'providerMissing' });
   await assert.rejects(runtime.command('revealKey', { ...saved, upstream: 'https://other.test/v1' }), { code: 'operationFailed' });
@@ -490,6 +490,33 @@ function request(url, model, headers = {}) {
     signal: AbortSignal.timeout(5000),
   });
 }
+
+test('非回环 HTTP 供应商支持模型列表、测速、聊天流和重启恢复', async (t) => {
+  const endpoint = Object.values(networkInterfaces()).flat().find(({ internal, family, address }) =>
+    !internal && family === 'IPv4' && !address.startsWith('169.254.'));
+  if (!endpoint) return t.skip('没有非回环 IPv4 地址');
+  const root = await mkdtemp(join(tmpdir(), 't3-model-config-'));
+  let runtime = await createModelConfigRuntime(root, safeStorage);
+  t.after(async () => { runtime.close(); await rm(root, { recursive: true, force: true }); });
+  const chat = await startUpstream(t, 'HTTP Chat', endpoint.address);
+  const native = await startResponsesUpstream(t, endpoint.address);
+  const chatProfile = { name: 'HTTP Chat', upstream: chat.upstream, models: ['shared'] };
+  const nativeProfile = { name: 'HTTP Responses', upstream: native.upstream, protocol: 'responses', models: ['shared'] };
+  const chatDraft = await save(runtime, chatProfile);
+  const nativeDraft = await save(runtime, { ...nativeProfile, apiKey: 'fixture-lan' });
+  const query = { ...nativeProfile, id: nativeDraft.id };
+  assert.deepEqual((await runtime.command('fetchModels', query)).models, ['gpt-5.5']);
+  assert.ok((await runtime.command('testEndpoint', query)).elapsedMs > 0);
+  assert.deepEqual(native.modelRequests.map(({ key }) => key), ['Bearer fixture-lan', 'Bearer fixture-lan']);
+
+  runtime.close();
+  runtime = await createModelConfigRuntime(root, safeStorage);
+  const chatUrl = await responsesUrl(chatDraft);
+  const nativeUrl = await responsesUrl(nativeDraft);
+  assert.match(await (await request(chatUrl, 'shared')).text(), /HTTP Chat shared/u);
+  assert.deepEqual(Buffer.from(await (await request(nativeUrl, 'shared')).arrayBuffer()), native.frame);
+  assert.equal(native.requests.at(-1).key, 'Bearer fixture-lan');
+});
 
 test('保存的模型独立路由，编辑和删除保留进行中的流', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 't3-model-config-'));
