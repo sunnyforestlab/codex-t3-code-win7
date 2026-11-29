@@ -19,6 +19,9 @@ import { patchPortableHandoff } from './PatchPortableHandoff.mjs';
 import { patchProviderFailures } from './PatchProviderFailures.mjs';
 import { patchProductWeb } from './PatchProductBranding.mjs';
 import { patchT3ServerUpdates } from './PatchT3Updates.mjs';
+import { patchT3Telemetry } from './PatchT3Telemetry.mjs';
+import { patchT3ThreadDeletion } from './PatchT3ThreadDeletion.mjs';
+import { patchThreadContentMaintenance } from './ThreadContentMaintenance.mjs';
 import { patchDesktopFirstRun } from './PatchDesktopFirstRun.mjs';
 import { patchRemainingLocale } from './PatchRemainingLocale.mjs';
 import { patchScheduledTask } from './PatchScheduledTask.mjs';
@@ -217,6 +220,9 @@ patchAgentUpdates(scratch);
 patchT3ServerUpdates(scratch);
 patchPortableHandoff(scratch);
 patchDesktopFirstRun(scratch);
+patchT3Telemetry(scratch);
+patchThreadContentMaintenance(scratch);
+patchT3ThreadDeletion(scratch);
 await repackAsar(asar, archive, scratch, output, new Set([
   'node_modules/node-pty/prebuilds/win32-x64/conpty.pdb',
   'node_modules/node-pty/prebuilds/win32-x64/conpty_console_list.pdb',

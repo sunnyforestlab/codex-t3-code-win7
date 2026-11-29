@@ -2,7 +2,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [日本語](README.ja.md)
 
-[下载 Windows 7 SP1 x64 版 v0.1.0-rc.2](https://github.com/sunnyforestlab/codex-t3-code-win7/releases/tag/v0.1.0-rc.2)
+[下载 Windows 7 SP1 x64 版 v0.1.0-rc.4](https://github.com/sunnyforestlab/codex-t3-code-win7/releases/tag/v0.1.0-rc.4)
 
 本项目将 **T3 Code 0.1.10 桌面端和 Codex CLI 0.171.0 后端**一同移植到 **Windows 7 SP1 x64**。你可以在 T3 的「模型配置」面板添加自己的模型供应商，选择模型，再让 Codex 在沙箱里运行命令、修改项目文件。桌面端内置的本机代理支持两种流式接口：直接转发 Responses，或将请求转换为 Chat Completions，再把回复和工具调用转回 Codex 使用的格式。
 
@@ -10,6 +10,7 @@
 
 ## 本项目的主要改动
 
+- **T3 Code 隐私修复（v0.1.0-rc.4）。** 移除 T3 Code 内置使用遥测，关闭 T3 Connect 内置追踪上报。删除会话时会清理 T3 本地数据库中的消息、搜索索引和相关记录，并自动补清旧版已删除的会话。Codex CLI 的原生会话历史由 CLI 单独管理。
 - **按运行环境配置模型。** 在 **设置 → 模型供应商** 管理连接。随包 Codex 和另行安装的 DeepSeek Harness 可配置本机代理，使用 Responses 直通或 Chat Completions 转换。对于已连接且运行 Claude Code 的远端 T3 环境，可在同一页面配置兼容 Anthropic Messages 的上游。[模型供应商说明](source-overlay/apps/t3-code-win7/README.md#模型供应商)
 - **文本会话交接。** 用 `T3.cmd thread export` 将已结束的文本会话导出为 JSON，再用 `T3.cmd thread import` 在另一台机器或目标项目中导入并续聊。交接保留会话标题、消息和顺序。
 - **Win7 桌面、服务和工具兼容。** 适配 Electron 的资源加载、集成终端的 WinPTY 和 PowerShell 路径、Git 工作树切换、工作区文件搜索，以及浏览器和 HTML 预览所需的运行时。修复桌面诊断页的资源采样。
@@ -41,5 +42,7 @@
 三个直接验证项为标准用户启动及停止 Codex 后台、便携 ZIP 的 1,412 个文件校验、从标准账户发起图形安装并通过开始菜单首启和卸载。原验收范围排除了 Codex 的 4 项和 T3 Code 的 30 项。诊断页有一处已知显示问题：进程路径含空格时，名称可能显示为 `Program`。
 
 ## 安装包状态
+
+[预发行版 v0.1.0-rc.4](https://github.com/sunnyforestlab/codex-t3-win7/releases/tag/v0.1.0-rc.4) 包含两项隐私修复。随包运行时在 Windows 7 SP1 x64 上向受控遥测接收器发送 0 条事件，并通过新会话删除、旧删除记录补清和重启验证。
 
 [预发行版 v0.1.0-rc.2](https://github.com/sunnyforestlab/codex-t3-code-win7/releases/tag/v0.1.0-rc.2) 在两台 Windows 7 SP1 x64 虚拟机上通过覆盖升级和全新安装。验收覆盖旧供应商迁移、同名模型分别路由到两个受控端点、原生文件夹选择和卸载。官方认证使用受控凭据测试。发布页附更新说明、校验清单和独立 Chromium 声明。

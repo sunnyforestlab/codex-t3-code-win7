@@ -6,6 +6,7 @@ import { patchAttachmentPickerDesktop } from './PatchAttachmentPicker.mjs';
 import { patchModelConfigDesktop } from './PatchModelConfig.mjs';
 import { patchProductDesktop } from './PatchProductBranding.mjs';
 import { patchT3DesktopUpdates } from './PatchT3Updates.mjs';
+import { patchT3DesktopTelemetry } from './PatchT3Telemetry.mjs';
 import { repackAsar } from './RepackAsar.mjs';
 
 const [asarModule, archive, scratch, output, resourceMonitor] = process.argv.slice(2);
@@ -76,7 +77,8 @@ for (const root of ['windowsRoot', 'root']) {
   const systemPowerShell = root + ' ? `${' + root + '}\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe` : "powershell.exe"';
   replaceOnce(systemPowerShell, `win7DesktopPowerShell ?? (${systemPowerShell})`);
 }
-writeFileSync(main, patchT3DesktopUpdates(patchDesktopStartup(patchProductDesktop(scratch, patched))));
+patched = patchT3DesktopUpdates(patchDesktopStartup(patchProductDesktop(scratch, patched)));
+writeFileSync(main, patchT3DesktopTelemetry(patched));
 
 patchModelConfigDesktop(scratch);
 patchAttachmentPickerDesktop(scratch);

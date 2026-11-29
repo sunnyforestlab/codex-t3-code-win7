@@ -92,6 +92,7 @@ function t3Win7CodexInteropHandler(services, input) {
     if (owner !== null) {
       const ownerThread = yield* threadManagement.getThreadShell(owner);
       if (!ownerThread || ownerThread.projectId !== project.id) return { error: 'Codex session is outside this project.' };
+      if (ownerThread.deletedAt !== null) return { error: 'This conversation was deleted in T3.' };
       yield* agentSessionImporter.importNativeHistory({ threadId: owner, workspaceRoot: cwd });
       if (opened.messages?.length > 0) yield* agentSessionImporter.refreshCodexHistory(owner, nativeId,
         opened.messages.map(({ role, text, createdAt }) => ({ role, text, createdAt: formatIso(createdAt) })));
@@ -116,6 +117,7 @@ function t3Win7CodexInteropHandler(services, input) {
       if (racedOwner === null) return yield* fail$2(launched.failure);
       const racedThread = yield* threadManagement.getThreadShell(racedOwner);
       if (!racedThread || racedThread.projectId !== project.id) return { error: 'Codex session is outside this project.' };
+      if (racedThread.deletedAt !== null) return { error: 'This conversation was deleted in T3.' };
       return { threadId: racedOwner };
     }
     yield* agentSessionImporter.importNativeHistory({ threadId, workspaceRoot: cwd });

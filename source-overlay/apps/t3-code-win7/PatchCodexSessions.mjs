@@ -33,6 +33,8 @@ export function patchCodexSessions(scratch) {
       'TurnItemId.make(`${IMPORT_EVENT_PREFIX}:${input.afterRunOrdinal === void 0 ? "turn-item" : "codex-refresh"}:${input.threadId}:${suffix}`)'],
     ['importRecentAgentThreads: fn("importRecentAgentThreadsV2")',
       refreshNativeHistory + '\n\t\timportRecentAgentThreads: fn("importRecentAgentThreadsV2")'],
+    ['map(orchestrator.getThreadRecords(input.threadId, ["providerThreads", "runs"]), (records) => isNativeHistoryPending({',
+      'map(orchestrator.getThreadRecords(input.threadId, ["providerThreads", "runs"]), (records) => records.thread.deletedAt === null && isNativeHistoryPending({'],
     ['if (resumed._tag === "Failure" && resumed.failure._tag === "ProviderAdapterThreadInUseError") return yield* loadFromProvider(fail(resumed.failure));',
       preserveNativeSession],
     ['if (input.willRetry === true) return yield* loaded.failure;',
@@ -88,7 +90,7 @@ const refreshNativeHistory = `refreshCodexHistory: fn("AgentSessionImporter.refr
     return yield* threadCommands.withLock(threadId, gen$1(function* () {
       const current = yield* orchestrator.getThreadRecords(threadId, ["messages", "providerThreads", "runs"]);
       const native = current.providerThreads.find((item) => item.id === current.thread.activeProviderThreadId);
-      if (native?.nativeThreadRef?.nativeId !== nativeId || current.runs.some(isActiveRun$1)) return false;
+      if (current.thread.deletedAt !== null || native?.nativeThreadRef?.nativeId !== nativeId || current.runs.some(isActiveRun$1)) return false;
       const suffix = codexSessionSuffix({ messages, omittedMessageCount: 0 }, current.messages);
       if (suffix === null) return false;
       if (suffix.length === 0) return true;
