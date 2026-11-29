@@ -2,7 +2,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [日本語](README.ja.md)
 
-[下载 Windows 7 SP1 x64 版 v0.1.0-rc.4](https://github.com/sunnyforestlab/codex-t3-code-win7/releases/tag/v0.1.0-rc.4)
+[下载 Windows 7 SP1 x64 版 v0.1.0-rc.4](https://github.com/sunnyforestlab/codex-t3-win7/releases/tag/v0.1.0-rc.4)
 
 本项目将 **T3 Code 0.1.10 桌面端和 Codex CLI 0.171.0 后端**一同移植到 **Windows 7 SP1 x64**。你可以在 T3 的「模型配置」面板添加自己的模型供应商，选择模型，再让 Codex 在沙箱里运行命令、修改项目文件。桌面端内置的本机代理支持两种流式接口：直接转发 Responses，或将请求转换为 Chat Completions，再把回复和工具调用转回 Codex 使用的格式。
 
