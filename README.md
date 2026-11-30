@@ -6,7 +6,22 @@
 
 This community port brings the **T3 Code 0.1.10 desktop app and Codex CLI 0.171.0 backend** to **Windows 7 SP1 x64**. In T3's Model configuration panel, you can add a model provider, select a model, and ask Codex to run commands and edit project files in the sandbox. The desktop app's local proxy supports two streaming interfaces. It can forward Responses requests directly or translate them to Chat Completions and convert the replies and tool calls back to the format Codex uses.
 
-**To our knowledge, this is the earliest documented port to pass runtime validation of Codex’s classic elevated sandbox (`elevated`) on Windows 7 SP1 x64.** All eight targeted checks passed in a virtual machine. Codex used a dedicated restricted account to write inside the workspace and was blocked from writing to a test directory outside it. The checks also covered Chinese input in the interactive terminal, network policy, child process cleanup after cancellation or timeout, and sandbox installation, removal, and reinstallation. The historical r05 candidate used the same sandbox runtime files as the tested build, so those results also apply to r05.
+**To our knowledge, this is the earliest documented port to pass runtime validation of Codex’s classic elevated sandbox (`elevated`) on Windows 7 SP1 x64.**
+
+## Verified sandbox capabilities
+
+Eight checks passed on Windows 7 SP1 x64 in the historical r04/r05 candidates.
+
+1. Install and initialize the classic elevated sandbox.
+2. Run commands as a dedicated restricted account and write inside the workspace.
+3. Block writes to a test directory outside the workspace.
+4. Use the interactive terminal with Chinese input and output over WinPTY.
+5. Apply network policies for blocked access, proxy-only access and local binding.
+6. Clean up child processes when a command is cancelled.
+7. Clean up child processes when a command times out.
+8. Uninstall and reinstall the sandbox.
+
+r05 carried forward the results for byte-identical sandbox runtime files. See the [Codex and T3 Code compatibility table](CAPABILITIES.md) for feature support and the scope of each test.
 
 ## Changes in this port
 

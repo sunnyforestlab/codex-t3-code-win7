@@ -6,7 +6,22 @@
 
 Este projeto adapta **o aplicativo T3 Code 0.1.10 e o backend Codex CLI 0.171.0** para o **Windows 7 SP1 x64**. No painel de configuração de modelos do T3, você pode adicionar seu próprio provedor, selecionar um modelo e usar o Codex para executar comandos e modificar arquivos do projeto dentro do ambiente isolado. O proxy local do aplicativo aceita dois protocolos de streaming. Ele pode encaminhar solicitações Responses diretamente ou convertê-las para Chat Completions e reconverter as respostas e chamadas de ferramentas para o formato do Codex.
 
-**Até onde sabemos, esta é a primeira adaptação documentada a passar em testes de funcionamento do sandbox do Codex com elevação tradicional (`elevated`) no Windows 7 SP1 x64.** Os oito testes específicos passaram em uma máquina virtual. O Codex usou uma conta restrita dedicada para gravar no espaço de trabalho do projeto. As tentativas de gravação no diretório de teste fora do espaço de trabalho foram bloqueadas. Os testes também cobriram o terminal interativo com texto em chinês, a política de rede, a limpeza de processos filhos após cancelamento ou tempo limite e a instalação, desinstalação e reinstalação do sandbox. Os arquivos de execução do sandbox da versão candidata histórica r05 são os mesmos da versão testada, por isso os oito resultados foram mantidos.
+**Até onde sabemos, esta é a primeira adaptação documentada a passar em testes de funcionamento do sandbox do Codex com elevação tradicional (`elevated`) no Windows 7 SP1 x64.**
+
+## Recursos verificados do sandbox
+
+As versões candidatas históricas r04/r05 passaram em oito verificações no Windows 7 SP1 x64.
+
+1. Instalar e inicializar o sandbox com elevação tradicional.
+2. Executar comandos com uma conta restrita dedicada e gravar no espaço de trabalho.
+3. Bloquear gravações em um diretório de teste fora do espaço de trabalho.
+4. Usar o terminal interativo com entrada e saída em chinês via WinPTY.
+5. Aplicar as políticas de bloqueio de rede, acesso apenas por proxy e vinculação local.
+6. Limpar os processos filhos ao cancelar um comando.
+7. Limpar os processos filhos quando o tempo limite de um comando expirar.
+8. Desinstalar e reinstalar o sandbox.
+
+A r05 manteve os resultados dos arquivos de execução idênticos byte a byte. Consulte a tabela de compatibilidade do Codex e do T3 Code em [inglês](CAPABILITIES.md) ou [chinês simplificado](CAPABILITIES.zh-CN.md).
 
 ## Principais mudanças
 

@@ -6,7 +6,22 @@
 
 Este proyecto adapta **la aplicación de escritorio T3 Code 0.1.10 y el backend Codex CLI 0.171.0** a **Windows 7 SP1 x64**. Desde el panel de configuración de modelos de T3 puedes añadir tu propio proveedor, seleccionar un modelo y usar Codex para ejecutar comandos y modificar archivos del proyecto en el entorno aislado. El proxy local de la aplicación admite dos protocolos de streaming. Puede reenviar las solicitudes Responses directamente o convertirlas a Chat Completions y traducir las respuestas y llamadas a herramientas al formato de Codex.
 
-**Hasta donde sabemos, esta es la primera adaptación documentada que ha superado pruebas de funcionamiento del entorno aislado de Codex con elevación tradicional (`elevated`) en Windows 7 SP1 x64.** Las ocho pruebas específicas se superaron en una máquina virtual. Codex pudo escribir en el espacio de trabajo con una cuenta restringida dedicada. Se bloquearon las escrituras en el directorio de prueba situado fuera del espacio de trabajo. Las pruebas también cubrieron la terminal interactiva con texto en chino, la política de red, la limpieza de procesos secundarios tras una cancelación o un tiempo de espera agotado, y la instalación, desinstalación y reinstalación del entorno aislado. Los archivos de ejecución del entorno aislado de la versión candidata histórica r05 coinciden con los de la versión probada, por lo que se mantienen esos ocho resultados.
+**Hasta donde sabemos, esta es la primera adaptación documentada que ha superado pruebas de funcionamiento del entorno aislado de Codex con elevación tradicional (`elevated`) en Windows 7 SP1 x64.**
+
+## Funciones verificadas del entorno aislado
+
+Las versiones candidatas históricas r04/r05 superaron ocho comprobaciones en Windows 7 SP1 x64.
+
+1. Instalar e inicializar el entorno aislado con elevación tradicional.
+2. Ejecutar comandos con una cuenta restringida dedicada y escribir en el espacio de trabajo.
+3. Bloquear escrituras en un directorio de prueba fuera del espacio de trabajo.
+4. Usar la terminal interactiva con entrada y salida en chino mediante WinPTY.
+5. Aplicar las políticas de bloqueo de red, acceso solo mediante proxy y enlace local.
+6. Limpiar los procesos secundarios al cancelar un comando.
+7. Limpiar los procesos secundarios al agotarse el tiempo de un comando.
+8. Desinstalar y reinstalar el entorno aislado.
+
+r05 conservó los resultados de los archivos de ejecución idénticos byte por byte. Consulta la tabla de compatibilidad de Codex y T3 Code en [inglés](CAPABILITIES.md) o [chino simplificado](CAPABILITIES.zh-CN.md).
 
 ## Cambios principales
 
