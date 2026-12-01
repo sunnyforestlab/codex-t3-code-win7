@@ -63,6 +63,35 @@ Var InstallFailureCode
 Var SetupMutex
 Var UpgradeMutex
 Var PreviousInstall
+Var RemovedInstall
+
+; Chromium can create an empty Dictionaries directory after installation.
+; Walk only ordinary directories in the previously verified installation.
+!macro RemoveEmptyBrowserFolders root
+    Push $0
+    !define EmptyBrowserEnd "empty_browser_done_${__LINE__}"
+    !insertmacro CheckBrowserDirectory "${root}"
+    !insertmacro CheckBrowserDirectory "${root}\resources"
+    !insertmacro CheckBrowserDirectory "${root}\resources\runtime"
+    !insertmacro CheckBrowserDirectory "${root}\resources\runtime\chromium"
+    !insertmacro CheckBrowserDirectory "${root}\resources\runtime\chromium\Chrome-bin"
+    !insertmacro CheckBrowserDirectory "${root}\resources\runtime\chromium\Chrome-bin\Dictionaries"
+    RMDir "${root}\resources\runtime\chromium\Chrome-bin\Dictionaries"
+    RMDir "${root}\resources\runtime\chromium\Chrome-bin"
+    RMDir "${root}\resources\runtime\chromium"
+    RMDir "${root}\resources\runtime"
+    RMDir "${root}\resources"
+    RMDir "${root}"
+${EmptyBrowserEnd}:
+    !undef EmptyBrowserEnd
+    Pop $0
+    ClearErrors
+!macroend
+!macro CheckBrowserDirectory path
+    System::Call 'kernel32::GetFileAttributesW(w "${path}") i.r0'
+    IntOp $0 $0 & 0x410
+    IntCmp $0 0x10 +1 ${EmptyBrowserEnd} ${EmptyBrowserEnd}
+!macroend
 Var PreviousUninstaller
 Var CreatedDesktopShortcut
 Var CreatedStartMenuShortcut
@@ -165,12 +194,14 @@ confirmed_previous:
         Quit
     ${EndIf}
     Call ClaimSetupMutex
+    StrCpy $RemovedInstall "$PreviousInstall"
     Call ReadPreviousInstall
     ${If} $PreviousInstall != ""
         MessageBox MB_ICONSTOP "The previous installation is still present. Setup will close." /SD IDOK
         SetErrorLevel 1
         Quit
     ${EndIf}
+    !insertmacro RemoveEmptyBrowserFolders "$RemovedInstall"
     Return
 
 invalid_previous:
@@ -853,6 +884,7 @@ Section "Uninstall"
     DeleteRegKey HKLM "${UNINSTALL_KEY}"
     Delete "$INSTDIR\Uninstall.exe"
     RMDir "$INSTDIR"
+    !insertmacro RemoveEmptyBrowserFolders "$INSTDIR"
     Goto uninstalled
 
 uninstall_failed:

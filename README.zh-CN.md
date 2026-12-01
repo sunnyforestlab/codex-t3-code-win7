@@ -2,7 +2,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [日本語](README.ja.md)
 
-[下载 Windows 7 SP1 x64 版 v0.1.0-rc.6](https://github.com/sunnyforestlab/codex-t3-win7/releases/tag/v0.1.0-rc.6)
+[下载 Windows 7 SP1 x64 版 v0.1.0-rc.7](https://github.com/sunnyforestlab/codex-t3-win7/releases/tag/v0.1.0-rc.7)
 
 本项目将 **T3 Code 0.1.10 桌面端和 Codex CLI 0.171.0 后端**一同移植到 **Windows 7 SP1 x64**。你可以在 T3 的「模型配置」面板添加自己的模型供应商，选择模型，再让 Codex 在沙箱里运行命令、修改项目文件。桌面端内置的本机代理支持两种流式接口：直接转发 Responses，或将请求转换为 Chat Completions，再把回复和工具调用转回 Codex 使用的格式。
 
@@ -61,7 +61,7 @@ r05 的沙箱运行文件与已验证版本逐字节一致，沿用了这八项�
 
 ## 安装包状态
 
-rc.6 提供 Windows 7 SP1 x64 安装包和 SHA-256 清单。最终包在 Win7 上通过全新安装、卸载和独立解包隐私扫描。T3 现在会清理活动 SQLite 数据库及日志中的已删除会话内容。
+rc.7 提供 Windows 7 SP1 x64 安装包和便携 ZIP。同一份 EXE 已通过全新安装和覆盖安装。输入框的 **「＋」菜单**支持项目切换、计划模式、Codex 会话目标、办公工具、浏览器、草图、引用历史和选区，以及 Git 审查。
 
 [预发行版 v0.1.0-rc.4](https://github.com/sunnyforestlab/codex-t3-win7/releases/tag/v0.1.0-rc.4) 包含两项隐私修复。随包运行时在 Windows 7 SP1 x64 上向受控遥测接收器发送 0 条事件，并通过新会话删除、旧删除记录补清和重启验证。
 

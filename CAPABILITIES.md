@@ -28,6 +28,7 @@ The eight sandbox results come from the final historical acceptance ledger. r05 
 
 | Capability | Status | What was checked |
 | --- | --- | --- |
+| Composer + menu | Verified in rc.7 | Win7 tests covered keyboard navigation, per-project plan mode and goals, office sample files, a browser action with a controlled service, sketches, history and selection quoting, and opening Git review for the selected worktree. |
 | Desktop installation, upgrade and first launch | Verified on earlier Win7 candidates | rc.3 clean installation, installed payload and upgrade preservation were checked. |
 | Simplified Chinese, bilingual search, IME and attachments | Implemented and verified on an earlier candidate | Chinese settings and shortcuts, input-method confirmation and the native attachment picker had focused UI tests. Some UI text remains English. |
 | Codex CLI/T3 session continuity and approvals | Implemented and verified on earlier candidates | Covered the same native thread, reconnection, duplicate protection, pending approvals and expired approvals. |
