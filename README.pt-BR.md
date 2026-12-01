@@ -2,7 +2,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [日本語](README.ja.md)
 
-[Baixar v0.1.0-rc.5 para Windows 7 SP1 x64](https://github.com/sunnyforestlab/codex-t3-win7/releases/tag/v0.1.0-rc.5)
+[Baixar v0.1.0-rc.6 para Windows 7 SP1 x64](https://github.com/sunnyforestlab/codex-t3-win7/releases/tag/v0.1.0-rc.6)
 
 Este projeto adapta **o aplicativo T3 Code 0.1.10 e o backend Codex CLI 0.171.0** para o **Windows 7 SP1 x64**. No painel de configuração de modelos do T3, você pode adicionar seu próprio provedor, selecionar um modelo e usar o Codex para executar comandos e modificar arquivos do projeto dentro do ambiente isolado. O proxy local do aplicativo aceita dois protocolos de streaming. Ele pode encaminhar solicitações Responses diretamente ou convertê-las para Chat Completions e reconverter as respostas e chamadas de ferramentas para o formato do Codex.
 
@@ -57,6 +57,8 @@ Em 26 de novembro de 2026, a versão candidata W7-A07 r05 passou nas verificaç�
 As três verificações diretas foram a inicialização e o encerramento do backend do Codex com uma conta padrão, a conferência dos 1.412 arquivos do ZIP portátil e a instalação pela interface gráfica a partir de uma conta padrão, com a primeira inicialização pelo menu Iniciar e a desinstalação. O escopo original deixou de fora 4 verificações do Codex e 30 do T3 Code. Há um problema de exibição na página de diagnóstico. Quando o caminho do processo contém espaços, o nome pode aparecer como `Program`.
 
 ## Situação dos pacotes
+
+A prévia rc.6 inclui um instalador para Windows 7 SP1 x64 e um arquivo de somas SHA-256. O instalador final passou nos testes de instalação limpa e desinstalação e na verificação de privacidade após a extração. O T3 limpa o conteúdo de conversas excluídas do banco SQLite ativo e de seus arquivos de log.
 
 Esta prévia inclui um instalador para Windows 7 SP1 x64, um ZIP portátil e somas SHA-256. Foram aprovados 25 testes automatizados e quatro verificações de patches. A instalação e a interface desta compilação ainda precisam ser testadas novamente no Windows 7.
 

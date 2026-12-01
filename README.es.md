@@ -2,7 +2,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [日本語](README.ja.md)
 
-[Descargar v0.1.0-rc.5 para Windows 7 SP1 x64](https://github.com/sunnyforestlab/codex-t3-win7/releases/tag/v0.1.0-rc.5)
+[Descargar v0.1.0-rc.6 para Windows 7 SP1 x64](https://github.com/sunnyforestlab/codex-t3-win7/releases/tag/v0.1.0-rc.6)
 
 Este proyecto adapta **la aplicación de escritorio T3 Code 0.1.10 y el backend Codex CLI 0.171.0** a **Windows 7 SP1 x64**. Desde el panel de configuración de modelos de T3 puedes añadir tu propio proveedor, seleccionar un modelo y usar Codex para ejecutar comandos y modificar archivos del proyecto en el entorno aislado. El proxy local de la aplicación admite dos protocolos de streaming. Puede reenviar las solicitudes Responses directamente o convertirlas a Chat Completions y traducir las respuestas y llamadas a herramientas al formato de Codex.
 
@@ -57,6 +57,8 @@ El 26 de noviembre de 2026, la versión candidata W7-A07 r05 superó las siguien
 Las tres comprobaciones directas fueron el arranque y la detención del backend de Codex desde una cuenta estándar, la verificación de los 1412 archivos del ZIP portátil y la instalación por interfaz gráfica desde una cuenta estándar, con el primer inicio desde el menú Inicio y la posterior desinstalación. El alcance original dejó fuera 4 comprobaciones de Codex y 30 de T3 Code. La página de diagnóstico tiene un problema de visualización conocido. Si la ruta del proceso contiene espacios, el nombre puede aparecer como `Program`.
 
 ## Estado de los paquetes
+
+La versión preliminar rc.6 incluye un instalador para Windows 7 SP1 x64 y un archivo de sumas SHA-256. El instalador final superó la instalación limpia, la desinstalación y la revisión de privacidad tras su extracción. T3 limpia el contenido de las conversaciones borradas de su base SQLite activa y sus archivos de registro.
 
 Esta versión preliminar incluye un instalador para Windows 7 SP1 x64, un ZIP portátil y sumas SHA-256. Pasaron 25 pruebas automatizadas y cuatro comprobaciones de parches. La instalación y la interfaz de esta compilación aún se deben volver a probar en Windows 7.
 

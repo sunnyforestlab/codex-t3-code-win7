@@ -2,7 +2,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [日本語](README.ja.md)
 
-[Download v0.1.0-rc.5 for Windows 7 SP1 x64](https://github.com/sunnyforestlab/codex-t3-win7/releases/tag/v0.1.0-rc.5)
+[Download v0.1.0-rc.6 for Windows 7 SP1 x64](https://github.com/sunnyforestlab/codex-t3-win7/releases/tag/v0.1.0-rc.6)
 
 This community port brings the **T3 Code 0.1.10 desktop app and Codex CLI 0.171.0 backend** to **Windows 7 SP1 x64**. In T3's Model configuration panel, you can add a model provider, select a model, and ask Codex to run commands and edit project files in the sandbox. The desktop app's local proxy supports two streaming interfaces. It can forward Responses requests directly or translate them to Chat Completions and convert the replies and tool calls back to the format Codex uses.
 
@@ -61,7 +61,7 @@ The three direct checks covered starting and stopping the Codex backend as a sta
 
 ## Package availability
 
-The prerelease includes a Windows 7 SP1 x64 installer, a portable ZIP, and a SHA-256 manifest. The release passed 25 automated tests and four patch checks. This build still awaits a separate Windows 7 installation and GUI retest.
+The rc.6 prerelease includes a Windows 7 SP1 x64 installer and a SHA-256 manifest. The final installer passed a clean install and uninstall on Win7, and independent extraction passed the privacy scan. T3 now removes deleted conversation content from its active SQLite database and journals.
 
 The [v0.1.0-rc.4 prerelease](https://github.com/sunnyforestlab/codex-t3-win7/releases/tag/v0.1.0-rc.4) includes the privacy fixes. The bundled runtime on Windows 7 SP1 x64 sent zero events to a controlled telemetry receiver and passed conversation deletion, cleanup of previously deleted records, and restart checks.
 

@@ -36,9 +36,9 @@ The eight sandbox results come from the final historical acceptance ledger. r05 
 | Third-party provider routing | Implemented with focused coverage | Responses passthrough, Chat Completions conversion and controlled streaming were exercised. rc.5 added non-loopback HTTP addresses. |
 | Official ChatGPT and API-key connection | Implemented, partly verified | Controlled callback and credential paths passed. Real ChatGPT sign-in and billed API calls were outside the acceptance run. |
 | MCP forms and URL authorization | Implemented, partly verified | Controlled protocol and GUI cases passed in earlier builds. Real external OAuth remains unverified. |
-| T3 telemetry and conversation cleanup | Verified in rc.4 runtime | Built-in telemetry produced zero events in the controlled test. Deletion cleared T3's database records. Codex CLI history is managed separately. |
+| T3 telemetry and conversation cleanup | Verified in rc.4 and rc.6 within separate test scopes | rc.4 passed the controlled built-in telemetry check. The final rc.6 verified removal of deleted conversation content from the active T3 SQLite database and journals. Codex CLI history is managed separately. |
 | Native Computer Use | Implemented with focused coverage | Prior testing covered a local helper and user approval. |
-| Expanded Codex model sources and Agent settings | Implemented in the rc.6 development candidate | Automated checks passed. The Win7 GUI run failed during configuration. End-to-end verification remains open. |
+| Expanded Codex model sources and Agent settings | Implemented in rc.6 | The preceding Win7 candidate verified source selection, model settings, subagent limits and the approval review model with controlled providers. The final installer retest focused on local privacy and installation. |
 | T3 Code desktop auto-update | Disabled | New Win7 builds are distributed through GitHub Releases. |
 | DeepSeek Harness integration | Separate installation | The desktop can connect to a separately installed DeepSeek Harness. It is excluded from the bundled payload. |
 | Safari import and registration as the default browser | Unavailable on Win7 | The pinned upstream T3 Code version supplies these workflows for macOS. |

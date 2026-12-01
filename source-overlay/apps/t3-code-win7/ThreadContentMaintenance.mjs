@@ -3,12 +3,13 @@ import { join } from 'node:path';
 
 // Backported from T3 Code (MIT), pingdotgg/t3code#42119, ProjectionMaintenance.ts.
 // The source lives inside the packaged Effect layer and uses the bundle's existing aliases.
-function threadContentSource() {
+function* threadContentSource() {
 // Bounds how long one purge statement holds the writer: on a real database a 500-row batch of
 // turn items took about 400 ms, index and count-trigger work included.
 const PURGE_BATCH_SIZE = 50;
 // Titles default to the first message, so a tombstone cannot keep the real one.
 const DELETED_THREAD_TITLE = "Deleted thread";
+const DELETED_THREAD_DISK_CLEANUP = "t3-win7-deleted-thread-disk-cleanup-v1";
 
 // Every thread_id table that holds conversation text. The thread row stays as the tombstone, and
 // the metadata that storage cleanup and usage history still read (checkpoints, provider sessions,
@@ -130,8 +131,43 @@ const DELETED_THREAD_CONTENT_TABLES = [
 	    }
 	`.pipe(readOnly);
 
+	const deletionMutex = yield* make$133(1);
+	let deletedThreadCheckpointPending = true;
+	let deletedThreadDiskCleanupReady = false;
+	const checkpointDeletedThreads = gen(function* () {
+	  if (!deletedThreadCheckpointPending) return;
+	  const [checkpoint] = yield* sql`PRAGMA wal_checkpoint(TRUNCATE)`;
+	  // SQLITE_BUSY is returned as a result row, so keep the retry pending.
+	  if (checkpoint?.busy === 0) deletedThreadCheckpointPending = false;
+	});
+	const prepareDeletedThreadDiskCleanup = gen(function* () {
+	  if (deletedThreadDiskCleanupReady) return;
+	  if ((yield* sql`
+	    SELECT 1 FROM sqlite_schema WHERE name = 'orchestration_v2_message_search'
+	  `).length > 0) {
+	    yield* sql`
+	      INSERT INTO orchestration_v2_message_search (orchestration_v2_message_search, rank)
+	      VALUES ('secure-delete', 1)
+	    `;
+	  }
+	  const migrated = yield* sql`
+	    SELECT 1 FROM orchestration_v2_projection_metadata
+	    WHERE projection_name = ${DELETED_THREAD_DISK_CLEANUP}
+	  `;
+	  if (migrated.length === 0) {
+	    // Old FTS segments can still contain terms after their messages were removed.
+	    yield* rebuildMessageSearch(sql);
+	    yield* sql`VACUUM`;
+	    // The contentless search index uses message rowids, which VACUUM may change.
+	    yield* rebuildMessageSearch(sql);
+	    yield* writeMetadata(DELETED_THREAD_DISK_CLEANUP, 0, yield* now);
+	  }
+	  deletedThreadDiskCleanupReady = true;
+	});
 	const purgeThreads = fnUntraced(function* (deletedThreadId, betweenPages) {
+	  yield* prepareDeletedThreadDiskCleanup;
 	  const threads = yield* purgeableThreads(deletedThreadId);
+	  if (threads.length > 0) deletedThreadCheckpointPending = true;
 	  const purgedAt = formatIso(yield* now);
 	  let purged = 0;
 	  // Each statement commits on its own, so a huge thread never holds the writer for long.
@@ -242,8 +278,9 @@ const DELETED_THREAD_CONTENT_TABLES = [
 	      WHERE thread_id = ${threadId}
 	    `;
 	  }
+	  yield* checkpointDeletedThreads;
 	  return purged;
-	});
+	}, deletionMutex.withPermits(1));
 
 	const purgeDeletedThread = (threadId) =>
 	  purgeThreads(threadId, void_$1).pipe(
@@ -267,7 +304,9 @@ function replaceOnce(source, anchor, replacement) {
 }
 
 export function patchThreadContentMaintenance(scratch) {
-  const path = join(scratch, 'apps/server/dist/ManagedEndpointRuntime-BwLSmT4D.mjs');
+  const dist = join(scratch, 'apps/server/dist');
+  const path = join(dist, 'ManagedEndpointRuntime-BwLSmT4D.mjs');
+  const persistence = join(dist, 'relayTracing-DzPH5i5n.mjs');
   const layerStart = 'const layer$56 = effect(ProjectionMaintenanceV2, gen(function* () {\n\tconst sql = yield* SqlClient;';
   const source = threadContentSource.toString().split('\n').slice(1, -1).join('\n');
   const pruneStart = '\tconst pruneEventStore = fn("ProjectionMaintenance.pruneEventStore")';
@@ -281,4 +320,7 @@ export function patchThreadContentMaintenance(scratch) {
   bundle = replaceOnce(bundle, receiptCount, receiptCount + '\n\t\t\tpurgedRowCount,');
   bundle = replaceOnce(bundle, layerReturn, 'return ProjectionMaintenanceV2.of({ pruneEventStore, purgeDeletedThread, purgeDeletedThreads });');
   writeFileSync(path, bundle);
+  const foreignKeys = '\tyield* sql`PRAGMA foreign_keys = ON;`;';
+  writeFileSync(persistence, replaceOnce(readFileSync(persistence, 'utf8'), foreignKeys,
+    foreignKeys + '\n\tyield* sql`PRAGMA secure_delete = ON;`;'));
 }
