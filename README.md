@@ -1,4 +1,4 @@
-# Codex + T3 Code Desktop
+# Codex T3 Desktop
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [日本語](README.ja.md)
 
