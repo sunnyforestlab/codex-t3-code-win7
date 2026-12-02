@@ -8,6 +8,16 @@
 
 **据我们所知，这是目前有记录的、最早在 Windows 7 SP1 x64 上实测通过 Codex 传统提权沙箱（`elevated`）的移植。**
 
+## Windows 7 实机截图
+
+| 展开输入框旁的「＋」菜单 | 暂停正在运行的 Codex 目标 |
+| --- | --- |
+| ![T3 Code 输入区的「＋」菜单已展开](docs/screenshots/composer-plus-menu-win7.png) | ![Codex 正在执行目标并显示暂停选项](docs/screenshots/codex-goal-win7.png) |
+
+| 审批 PowerShell 命令 | Codex 点击测试页面上的按钮 |
+| --- | --- |
+| ![PowerShell 命令等待用户审批](docs/screenshots/powershell-approval-win7.png) | ![内置浏览器显示已点击的按钮，Codex 显示点击回执](docs/screenshots/codex-browser-win7.png) |
+
 ## 沙箱通过的验收项目
 
 历史 r04/r05 候选在 Windows 7 SP1 x64 上通过了以下八项验收。

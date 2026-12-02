@@ -8,6 +8,16 @@ Este projeto adapta **o aplicativo T3 Code 0.1.10 e o backend Codex CLI 0.171.0*
 
 **Até onde sabemos, esta é a primeira adaptação documentada a passar em testes de funcionamento do sandbox do Codex com elevação tradicional (`elevated`) no Windows 7 SP1 x64.**
 
+## Capturas de tela no Windows 7
+
+| Menu + aberto | Pausar um objetivo ativo do Codex |
+| --- | --- |
+| ![Área de composição do T3 Code com o menu + aberto](docs/screenshots/composer-plus-menu-win7.png) | ![Codex executa um objetivo e mostra a opção de pausá-lo](docs/screenshots/codex-goal-win7.png) |
+
+| Aprovar um comando do PowerShell | Codex clica em um botão em uma página de teste |
+| --- | --- |
+| ![Um comando do PowerShell aguarda aprovação](docs/screenshots/powershell-approval-win7.png) | ![O navegador integrado mostra o botão clicado, e o Codex confirma o clique](docs/screenshots/codex-browser-win7.png) |
+
 ## Recursos verificados do sandbox
 
 As versões candidatas históricas r04/r05 passaram em oito verificações no Windows 7 SP1 x64.

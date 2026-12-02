@@ -8,6 +8,16 @@ Este proyecto adapta **la aplicación de escritorio T3 Code 0.1.10 y el backend 
 
 **Hasta donde sabemos, esta es la primera adaptación documentada que ha superado pruebas de funcionamiento del entorno aislado de Codex con elevación tradicional (`elevated`) en Windows 7 SP1 x64.**
 
+## Capturas en Windows 7
+
+| Menú + desplegado | Pausar un objetivo activo de Codex |
+| --- | --- |
+| ![Cuadro de redacción de T3 Code con el menú + abierto](docs/screenshots/composer-plus-menu-win7.png) | ![Codex ejecuta un objetivo y muestra la opción de pausarlo](docs/screenshots/codex-goal-win7.png) |
+
+| Aprobar un comando de PowerShell | Codex pulsa un botón en una página de prueba |
+| --- | --- |
+| ![Un comando de PowerShell pendiente de aprobación](docs/screenshots/powershell-approval-win7.png) | ![El navegador integrado muestra el botón pulsado y Codex confirma el clic](docs/screenshots/codex-browser-win7.png) |
+
 ## Funciones verificadas del entorno aislado
 
 Las versiones candidatas históricas r04/r05 superaron ocho comprobaciones en Windows 7 SP1 x64.

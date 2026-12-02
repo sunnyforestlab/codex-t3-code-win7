@@ -8,6 +8,16 @@ This community port brings the **T3 Code 0.1.10 desktop app and Codex CLI 0.171.
 
 **To our knowledge, this is the earliest documented port to pass runtime validation of Codex’s classic elevated sandbox (`elevated`) on Windows 7 SP1 x64.**
 
+## Screenshots from Windows 7
+
+| Expanded + menu | Pause an active Codex goal |
+| --- | --- |
+| ![T3 Code composer with the + menu expanded](docs/screenshots/composer-plus-menu-win7.png) | ![Codex pursuing a goal with the pause action visible](docs/screenshots/codex-goal-win7.png) |
+
+| Approve a PowerShell command | Codex clicks a button on a test page |
+| --- | --- |
+| ![A PowerShell command waiting for approval](docs/screenshots/powershell-approval-win7.png) | ![In-app browser showing the clicked button and the Codex click receipt](docs/screenshots/codex-browser-win7.png) |
+
 ## Verified sandbox capabilities
 
 Eight checks passed on Windows 7 SP1 x64 in the historical r04/r05 candidates.

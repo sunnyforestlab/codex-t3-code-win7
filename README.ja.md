@@ -8,6 +8,16 @@
 
 **私たちが確認できる記録の範囲では、Windows 7 SP1 x64 上で Codex の従来型の昇格サンドボックス（`elevated`）の動作検証に合格した最も早い移植事例です。**
 
+## Windows 7 での動作画面
+
+| 「＋」メニューを開く | 実行中の Codex ゴールを一時停止 |
+| --- | --- |
+| ![T3 Code の入力欄で「＋」メニューを開いた画面](docs/screenshots/composer-plus-menu-win7.png) | ![Codex がゴールを実行中で、一時停止の項目が表示されている画面](docs/screenshots/codex-goal-win7.png) |
+
+| PowerShell コマンドを承認 | Codex がテストページのボタンをクリック |
+| --- | --- |
+| ![PowerShell コマンドが承認を待っている画面](docs/screenshots/powershell-approval-win7.png) | ![内蔵ブラウザーにクリック済みのボタンが表示され、Codex にもクリック結果が表示されている画面](docs/screenshots/codex-browser-win7.png) |
+
 ## 検証済みのサンドボックス機能
 
 過去のリリース候補 r04/r05 は、Windows 7 SP1 x64 上で次の 8 項目に合格しました。
