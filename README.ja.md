@@ -2,11 +2,11 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [日本語](README.ja.md)
 
-[v0.1.0-rc.7 のインストーラーとポータブル ZIP](https://github.com/sunnyforestlab/codex-t3-desktop/releases/tag/v0.1.0-rc.7)
+[v0.1.0-rc.8 のインストーラーとポータブル ZIP](https://github.com/sunnyforestlab/codex-t3-desktop/releases/tag/v0.1.0-rc.8)
 
 **Windows 7 SP1 x64 から Windows 11 x64 までを対象とした、AI コーディング用のデスクトップ環境です。** T3 Code 0.1.10 のデスクトップアプリとサーバー、Codex CLI 0.171.0、複数の API プロトコルに対応するローカルプロキシ、Codex の昇格サンドボックスをまとめて配布します。
 
-rc.7 のインストーラーは、同じファイルで Windows 7 SP1 x64 の新規インストールと上書き更新を確認しました。Windows 10 x64 と Windows 11 x64 は対応対象です。rc.7 の公開検証結果は Windows 7 SP1 x64 を対象としています。
+rc.8 のインストーラーは、同じファイルで Windows 7 SP1 x64 の新規インストールと上書き更新を確認しました。
 
 ## Windows 7 での動作画面
 
@@ -57,13 +57,13 @@ T3 の組み込み利用状況テレメトリーを取り除き、組み込み�
 ## インストールと初回起動
 
 1. **インストール。** EXE を実行し、Windows から求められた場合は管理者権限での実行を許可します。インストーラーが同梱コンポーネントを展開し、Codex サンドボックスサービスを登録して、ショートカットを作成します。ポータブル版は ZIP を展開し、`Launch.cmd` で起動します。
-2. **起動。** インストールした rc.7 はスタートメニューの **Codex T3 Win 7** から起動します。デスクトップアプリが直接開きます。
+2. **起動。** スタートメニューの **Codex T3 Desktop** から起動します。閉じたウィンドウはシステムトレイから復元できます。
 3. **モデルに接続。** **Settings → Model providers** を開きます。**Official** では ChatGPT アカウントまたは OpenAI API キーを使います。**Third-party providers** では接続先の URL、モデル ID、必要に応じて API キーを入力します。チャット画面のモデル選択欄に接続元ごとの候補が表示されます。
 
 ## 対応機能とビルド
 
 - Windows 7 SP1 x64 での機能別の対応と検証結果を掲載しています。 [機能一覧（英語）](CAPABILITIES.md) · [機能一覧（簡体字中国語）](CAPABILITIES.zh-CN.md)
-- 現行の Windows ビルド環境で固定バージョンの上流ソースを取得し、`patches` と `source-overlay` を適用します。rc.7 の配布物を再現するために必要な一部のビルド入力は、公開リポジトリへの反映待ちです。 [ビルド手順（中国語）](BUILD.md)
+- 現行の Windows ビルド環境で固定バージョンの上流ソースを取得し、`patches` と `source-overlay` を適用します。現在の配布物を再現するために必要な一部のビルド入力は、公開リポジトリへの反映待ちです。 [ビルド手順（中国語）](BUILD.md)
 
 ## ライセンスと謝辞
 

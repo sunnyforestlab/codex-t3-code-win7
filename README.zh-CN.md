@@ -4,9 +4,9 @@
 
 **面向 Windows 7 SP1 x64 至 Windows 11 x64 的一体式 AI 编程工作台。** 社区维护的 `codex-t3-desktop` 将 T3 Code 0.1.10 桌面端与服务端、Codex CLI 0.171.0、本地模型代理和经典提权沙箱打包在一起。打开项目、选好模型，就能在同一条 Codex 会话里执行命令、编辑文件和审查改动。
 
-**[下载 v0.1.0-rc.7：Windows x64 安装包、便携 ZIP 与 SHA-256 校验文件](https://github.com/sunnyforestlab/codex-t3-desktop/releases/tag/v0.1.0-rc.7)**
+**[下载 v0.1.0-rc.8：Windows x64 安装包、便携 ZIP 与 SHA-256 校验文件](https://github.com/sunnyforestlab/codex-t3-desktop/releases/tag/v0.1.0-rc.8)**
 
-同一份 rc.7 安装包已在 Windows 7 SP1 x64 通过全新安装和覆盖升级。独立解包比对的 1,428 个产品文件与便携 ZIP 逐字节一致。Windows 10 和 Windows 11 x64 也在项目目标范围内，这两个系统的桌面安装和沙箱专项仍待同等范围的验证。
+同一份 rc.8 安装包已在 Windows 7 SP1 x64 通过全新安装和覆盖升级。独立解包比对的 1,428 个产品文件与便携 ZIP 逐字节一致。
 
 ## Windows 7 实机截图
 
@@ -59,11 +59,11 @@ T3 已关闭内置使用遥测和 T3 Connect 追踪导出。删除会话会清�
 ## 安装与首次使用
 
 1. **安装或解压。** 运行 EXE，在 Windows 提示时授予管理员权限。安装程序会部署组件、注册沙箱服务并创建开始菜单快捷方式。使用便携版时，将整个 ZIP 解压到同一个目录。
-2. **启动桌面。** rc.7 的开始菜单快捷方式名为 **Codex T3 Win 7**。便携版可从解压目录运行 `Launch.cmd`。
+2. **启动桌面。** 从开始菜单打开 **Codex T3 Desktop**。关闭窗口后可从托盘恢复。便携版可从解压目录运行 `Launch.cmd`。
 3. **开始会话。** 配置供应商后打开项目，从聊天里的模型选择器按来源选好模型。首次使用提权沙箱时，按 Codex 的提示完成初始化。
 
 ## 构建、许可与致谢
 
-在现代 Windows 构建机上，可按构建说明获取固定版本的上游源码，应用 `patches` 和 `source-overlay`。rc.7 的部分构建输入仍待公开，当前仓库快照尚不足以完整复现发行包。[构建说明](BUILD.md)
+在现代 Windows 构建机上，可按构建说明获取固定版本的上游源码，应用 `patches` 和 `source-overlay`。当前发行包的部分构建输入仍待公开，当前仓库快照尚不足以完整复现发行包。[构建说明](BUILD.md)
 
 本仓库采用 Apache-2.0 许可。感谢 T3 Code、Codex CLI 和随包第三方组件的原作者，各组件保留各自的版权和许可声明。[开源许可](LICENSE) · [版权声明](NOTICE) · [第三方组件说明](THIRD_PARTY.md)

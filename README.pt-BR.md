@@ -2,11 +2,11 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [日本語](README.ja.md)
 
-[Baixar v0.1.0-rc.7 · Instalador EXE e ZIP portátil](https://github.com/sunnyforestlab/codex-t3-desktop/releases/tag/v0.1.0-rc.7)
+[Baixar v0.1.0-rc.8 · Instalador EXE e ZIP portátil](https://github.com/sunnyforestlab/codex-t3-desktop/releases/tag/v0.1.0-rc.8)
 
 **Ambiente de programação com IA para Windows x64, do Windows 7 SP1 ao Windows 11.** O projeto comunitário `codex-t3-desktop` reúne o aplicativo e o servidor do **T3 Code 0.1.10**, a **Codex CLI 0.171.0**, um proxy local multiprotocolo e o sandbox elevado do Codex. Você pode conectar provedores nos ajustes do T3 sem instalar um intermediário adicional.
 
-A instalação limpa e a atualização com o EXE da **v0.1.0-rc.7** foram verificadas no **Windows 7 SP1 x64**. O Windows 10 e o Windows 11 fazem parte do objetivo de compatibilidade. [Escopo dos testes](CAPABILITIES.md)
+A instalação limpa e a atualização com o EXE da **v0.1.0-rc.8** foram verificadas no **Windows 7 SP1 x64**. [Escopo dos testes](CAPABILITIES.md)
 
 ## Capturas de tela no Windows 7
 
@@ -55,11 +55,11 @@ A telemetria de uso integrada foi removida e o exportador de rastreamento integr
 ## Instalação e primeiro uso
 
 1. **Instale ou extraia.** Execute o EXE e conceda as permissões de administrador solicitadas pelo Windows. O instalador copia os componentes, registra o serviço de sandbox e cria o atalho no menu Iniciar. Você também pode extrair o ZIP em uma pasta e abrir o iniciador incluído.
-2. **Abra o T3.** No menu Iniciar da versão instalada, procure **Codex T3 Win 7**.
+2. **Abra o T3.** No menu Iniciar da versão instalada, procure **Codex T3 Desktop**. Depois de fechar a janela, você pode restaurá-la pela bandeja do sistema.
 3. **Conecte um modelo.** Em **Configurações → Provedores de modelos**, use **Official** para entrar com uma conta do ChatGPT ou usar uma chave de API da OpenAI. Em **Third-party providers**, informe a URL, o modelo e a chave exigida pelo provedor. Salve e selecione o modelo na conversa.
 
 ## Código-fonte e licença
 
-O guia explica como usar as revisões fixadas dos projetos originais, `patches` e `source-overlay` em um ambiente de compilação com Windows moderno. O arquivo de código-fonte do GitHub ainda requer arquivos adicionais para reproduzir o pacote da rc.7. [Guia de compilação](BUILD.md)
+O guia explica como usar as revisões fixadas dos projetos originais, `patches` e `source-overlay` em um ambiente de compilação com Windows moderno. O arquivo de código-fonte do GitHub ainda requer arquivos adicionais para reproduzir o pacote atual. [Guia de compilação](BUILD.md)
 
 O projeto usa a licença Apache-2.0. Consulte os avisos dos projetos originais e dos componentes incluídos. [Licença](LICENSE) · [Avisos](NOTICE) · [Componentes de terceiros](THIRD_PARTY.md)
